@@ -1,12 +1,16 @@
 package com.example.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.RenameColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.dao.ScheduleDao
 import com.example.data.entities.*
+import com.example.sync.SyncDao
 
 @Database(
     entities = [
@@ -15,13 +19,30 @@ import com.example.data.entities.*
         ReminderEntity::class,
         EventCompletionEntity::class,
         HolidayEntity::class,
-        WeatherForecastEntity::class
+        WeatherForecastEntity::class,
+        SyncRejectionEntity::class
     ],
-    version = 6,
-    exportSchema = true
+    version = 7,
+    exportSchema = true,
+    autoMigrations = [AutoMigration(from = 6, to = 7, spec = AppDatabase.Migration6To7Spec::class)]
 )
 abstract class AppDatabase : RoomDatabase() {
     internal abstract fun scheduleDao(): ScheduleDao
+    internal abstract fun syncDao(): SyncDao
+
+    /**
+     * v7: tên cột theo đích đồng bộ (doc 13 mục 3.6): `events.start_date` -> `date`, cột `boards` sang snake_case;
+     * thêm bảng `sync_rejections`. minSdk 28 chưa có RENAME COLUMN nên Room dựng lại bảng và chép dữ liệu.
+     */
+    @RenameColumn(tableName = "events", fromColumnName = "start_date", toColumnName = "date")
+    @RenameColumn(tableName = "boards", fromColumnName = "colorHex", toColumnName = "color_hex")
+    @RenameColumn(tableName = "boards", fromColumnName = "isVisible", toColumnName = "is_visible")
+    @RenameColumn(tableName = "boards", fromColumnName = "sortOrder", toColumnName = "sort_order")
+    @RenameColumn(tableName = "boards", fromColumnName = "updatedAt", toColumnName = "updated_at")
+    @RenameColumn(tableName = "boards", fromColumnName = "deletedAt", toColumnName = "deleted_at")
+    class Migration6To7Spec : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) = markSeedDataNotForSync(db)
+    }
 
     companion object {
         @Volatile
@@ -257,14 +278,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Bản cài lên từ v6: danh mục mặc định và lịch mẫu do app tự tạo đang `dirty = 1` với `updated_at` mới.
+         * - Danh mục mặc định chưa bị người dùng đổi (tên, màu, ẩn/hiện, thứ tự như mặc định) -> `updated_at = 0`,
+         *   `dirty = 0`, để không đè bản người dùng đã sửa trên server. Danh mục đã sửa giữ nguyên để đẩy lên.
+         * - Lịch mẫu tháng 8/2026 còn đúng như lúc nạp (khớp tên, ngày, giờ, danh mục) -> chỉ cục bộ (`dirty = 0`).
+         */
+        internal fun markSeedDataNotForSync(db: SupportSQLiteDatabase) {
+            for (i in 1..10) {
+                val (name, color) = DefaultBoards.getDefaultBoardInfo(i)
+                db.execSQL(
+                    "UPDATE boards SET updated_at = 0, dirty = 0 WHERE id = ? AND name = ? AND color_hex = ? " +
+                        "AND is_visible = 1 AND sort_order = ? AND deleted_at IS NULL",
+                    arrayOf<Any?>(DefaultBoards.getDefaultBoardUuid(i), name, color, i - 1)
+                )
+            }
+            for (e in SampleDataSeeder.getSampleEvents()) {
+                val match = "SELECT id FROM events WHERE title = ? AND date = ? AND IFNULL(start_time, '') = ? " +
+                    "AND IFNULL(end_time, '') = ? AND board_id = ? AND source = 'app'"
+                val args = arrayOf<Any?>(e.title, e.startDate, e.startTime ?: "", e.endTime ?: "", e.boardId)
+                db.execSQL("UPDATE event_completions SET dirty = 0 WHERE event_id IN ($match)", args)
+                db.execSQL("UPDATE events SET dirty = 0 WHERE id IN ($match)", args)
+            }
+        }
+
+        /**
+         * 10 danh mục mặc định: `updated_at = 0`, `dirty = 0` (doc 14 mục 6). Bản mặc định luôn thua bản trên
+         * server và không bị đẩy lên đè tên/màu người dùng đã sửa; lần kéo đầu lấy bản thật về.
+         */
         private fun insertDefaultBoardsSql(db: SupportSQLiteDatabase) {
-            val now = System.currentTimeMillis()
             for (i in 1..10) {
                 val (name, color) = DefaultBoards.getDefaultBoardInfo(i)
                 val uuid = DefaultBoards.getDefaultBoardUuid(i)
                 db.execSQL(
-                    "INSERT OR IGNORE INTO boards (id, name, colorHex, isVisible, sortOrder, updatedAt, deletedAt, dirty) VALUES (?, ?, ?, 1, ?, ?, NULL, 1)",
-                    arrayOf<Any?>(uuid, name, color, i - 1, now)
+                    "INSERT OR IGNORE INTO boards (id, name, color_hex, is_visible, sort_order, updated_at, deleted_at, dirty) VALUES (?, ?, ?, 1, ?, 0, NULL, 0)",
+                    arrayOf<Any?>(uuid, name, color, i - 1)
                 )
             }
         }
@@ -289,10 +337,18 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                val instance = Room.databaseBuilder(
+                val instance = buildDatabase(context, "schedule_database")
+                INSTANCE = instance
+                instance
+            }
+        }
+
+        /** Tách khỏi singleton để test mở một file DB cũ và chạy migration thật. */
+        internal fun buildDatabase(context: Context, name: String): AppDatabase =
+                Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "schedule_database"
+                    name
                 )
                 // Không dùng fallbackToDestructiveMigration: migration thiếu/lỗi phải báo lỗi, không xóa dữ liệu
                 .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
@@ -308,9 +364,5 @@ abstract class AppDatabase : RoomDatabase() {
                     }
                 })
                 .build()
-                INSTANCE = instance
-                instance
-            }
-        }
     }
 }

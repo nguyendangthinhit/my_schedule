@@ -281,7 +281,7 @@ class SoftDeleteAndRepositoryTest {
         // Raw SQLite queries: all rows preserved with deletedAt = 6000L and dirty = 1
         val sqliteDb = db.openHelper.readableDatabase
 
-        val boardCursor = sqliteDb.query("SELECT deletedAt, dirty FROM boards WHERE id = '${board.id}'")
+        val boardCursor = sqliteDb.query("SELECT deleted_at, dirty FROM boards WHERE id = '${board.id}'")
         assertTrue(boardCursor.moveToFirst())
         assertEquals(6000L, boardCursor.getLong(0))
         assertEquals(1, boardCursor.getInt(1))

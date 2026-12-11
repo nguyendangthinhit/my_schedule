@@ -9,19 +9,19 @@ internal interface ScheduleDao {
     // ==========================================
     // BOARDS
     // ==========================================
-    @Query("SELECT * FROM boards WHERE deletedAt IS NULL ORDER BY sortOrder ASC")
+    @Query("SELECT * FROM boards WHERE deleted_at IS NULL ORDER BY sort_order ASC")
     fun getAllBoards(): Flow<List<BoardEntity>>
 
-    @Query("SELECT * FROM boards WHERE deletedAt IS NULL ORDER BY sortOrder ASC")
+    @Query("SELECT * FROM boards WHERE deleted_at IS NULL ORDER BY sort_order ASC")
     suspend fun getAllBoardsList(): List<BoardEntity>
 
-    @Query("SELECT * FROM boards WHERE id = :boardId AND deletedAt IS NULL LIMIT 1")
+    @Query("SELECT * FROM boards WHERE id = :boardId AND deleted_at IS NULL LIMIT 1")
     suspend fun getBoardById(boardId: String): BoardEntity?
 
     @Query("SELECT * FROM boards WHERE id = :boardId LIMIT 1")
     suspend fun getBoardByIdIncludeDeleted(boardId: String): BoardEntity?
 
-    @Query("SELECT COUNT(*) FROM boards WHERE deletedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM boards WHERE deleted_at IS NULL")
     suspend fun getBoardCount(): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -33,7 +33,7 @@ internal interface ScheduleDao {
     @Update
     suspend fun updateBoard(board: BoardEntity)
 
-    @Query("UPDATE boards SET deletedAt = :now, dirty = 1, updatedAt = :now WHERE id = :boardId")
+    @Query("UPDATE boards SET deleted_at = :now, dirty = 1, updated_at = :now WHERE id = :boardId")
     suspend fun softDeleteBoard(boardId: String, now: Long)
 
     @Query("SELECT * FROM boards WHERE dirty = 1")
@@ -45,23 +45,23 @@ internal interface ScheduleDao {
     @Query("""
         SELECT events.* FROM events 
         INNER JOIN boards ON events.board_id = boards.id 
-        WHERE events.deleted_at IS NULL AND boards.deletedAt IS NULL 
-        ORDER BY events.start_date ASC, events.start_time ASC
+        WHERE events.deleted_at IS NULL AND boards.deleted_at IS NULL 
+        ORDER BY events.date ASC, events.start_time ASC
     """)
     fun getAllEvents(): Flow<List<EventEntity>>
 
     @Query("""
         SELECT events.* FROM events 
         INNER JOIN boards ON events.board_id = boards.id 
-        WHERE events.deleted_at IS NULL AND boards.deletedAt IS NULL 
-        ORDER BY events.start_date ASC, events.start_time ASC
+        WHERE events.deleted_at IS NULL AND boards.deleted_at IS NULL 
+        ORDER BY events.date ASC, events.start_time ASC
     """)
     suspend fun getAllEventsList(): List<EventEntity>
 
     @Query("""
         SELECT events.* FROM events 
         INNER JOIN boards ON events.board_id = boards.id 
-        WHERE events.id = :eventId AND events.deleted_at IS NULL AND boards.deletedAt IS NULL 
+        WHERE events.id = :eventId AND events.deleted_at IS NULL AND boards.deleted_at IS NULL 
         LIMIT 1
     """)
     suspend fun getEventById(eventId: String): EventEntity?
@@ -72,8 +72,8 @@ internal interface ScheduleDao {
     @Query("""
         SELECT events.* FROM events 
         INNER JOIN boards ON events.board_id = boards.id 
-        WHERE events.board_id = :boardId AND events.deleted_at IS NULL AND boards.deletedAt IS NULL 
-        ORDER BY events.start_date ASC, events.start_time ASC
+        WHERE events.board_id = :boardId AND events.deleted_at IS NULL AND boards.deleted_at IS NULL 
+        ORDER BY events.date ASC, events.start_time ASC
     """)
     suspend fun getEventsByBoard(boardId: String): List<EventEntity>
 
@@ -81,7 +81,7 @@ internal interface ScheduleDao {
         SELECT events.* FROM events 
         INNER JOIN boards ON events.board_id = boards.id 
         WHERE events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL 
+          AND boards.deleted_at IS NULL 
           AND events.has_reminder = 1 
           AND events.is_completed = 0
     """)
@@ -108,6 +108,13 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM events WHERE dirty = 1")
     suspend fun getDirtyEvents(): List<EventEntity>
 
+    /** Lịch mẫu chỉ nằm cục bộ: bỏ cờ dirty để không bị đẩy lên agent lịch. */
+    @Query("UPDATE events SET dirty = 0 WHERE id IN (:eventIds)")
+    suspend fun markEventsLocalOnly(eventIds: List<String>)
+
+    @Query("UPDATE event_completions SET dirty = 0 WHERE event_id IN (:eventIds)")
+    suspend fun markCompletionsLocalOnly(eventIds: List<String>)
+
     // ==========================================
     // REMINDERS
     // ==========================================
@@ -118,7 +125,7 @@ internal interface ScheduleDao {
         WHERE reminders.event_id = :eventId 
           AND reminders.deleted_at IS NULL 
           AND events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL
+          AND boards.deleted_at IS NULL
     """)
     suspend fun getRemindersForEvent(eventId: String): List<ReminderEntity>
 
@@ -128,7 +135,7 @@ internal interface ScheduleDao {
         INNER JOIN boards ON events.board_id = boards.id 
         WHERE reminders.deleted_at IS NULL 
           AND events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL 
+          AND boards.deleted_at IS NULL 
           AND events.is_completed = 0
     """)
     suspend fun getActiveRemindersWithEvents(): List<ReminderEntity>
@@ -168,7 +175,7 @@ internal interface ScheduleDao {
           AND event_completions.occurrence_date = :date 
           AND event_completions.deleted_at IS NULL 
           AND events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL 
+          AND boards.deleted_at IS NULL 
         LIMIT 1
     """)
     suspend fun getCompletion(eventId: String, date: String): EventCompletionEntity?
@@ -183,7 +190,7 @@ internal interface ScheduleDao {
         WHERE event_completions.event_id = :eventId 
           AND event_completions.deleted_at IS NULL 
           AND events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL
+          AND boards.deleted_at IS NULL
     """)
     fun getCompletionsForEvent(eventId: String): Flow<List<EventCompletionEntity>>
 
@@ -193,7 +200,7 @@ internal interface ScheduleDao {
         INNER JOIN boards ON events.board_id = boards.id 
         WHERE event_completions.deleted_at IS NULL 
           AND events.deleted_at IS NULL 
-          AND boards.deletedAt IS NULL
+          AND boards.deleted_at IS NULL
     """)
     fun getAllCompletions(): Flow<List<EventCompletionEntity>>
 

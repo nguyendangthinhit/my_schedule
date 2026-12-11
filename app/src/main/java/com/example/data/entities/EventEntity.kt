@@ -18,7 +18,7 @@ import java.util.UUID
         )
     ],
     indices = [
-        Index("start_date"), Index("board_id"), Index("deleted_at"),
+        Index("date"), Index("board_id"), Index("deleted_at"),
         // Chống tạo trùng khi agent ghi lại cùng một sự kiện nguồn ngoài (D-09); NULL không tính trùng
         Index(value = ["source", "external_id"], unique = true)
     ]
@@ -28,7 +28,7 @@ data class EventEntity(
     val title: String,
     val description: String? = null,
     @ColumnInfo(name = "board_id") val boardId: String,
-    @ColumnInfo(name = "start_date") val startDate: String, // ISO "yyyy-MM-dd"
+    @ColumnInfo(name = "date") val startDate: String, // ISO "yyyy-MM-dd"
     @ColumnInfo(name = "start_time") val startTime: String? = null, // "HH:mm"
     @ColumnInfo(name = "end_time") val endTime: String? = null, // "HH:mm"
     @ColumnInfo(name = "is_all_day") val isAllDay: Boolean = false,

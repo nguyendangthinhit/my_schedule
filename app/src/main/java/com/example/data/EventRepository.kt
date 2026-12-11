@@ -6,7 +6,9 @@ import kotlinx.coroutines.flow.Flow
 
 class EventRepository internal constructor(
     internal val scheduleDao: ScheduleDao,
-    private val timeProvider: TimeProvider = SystemTimeProvider
+    private val timeProvider: TimeProvider = SystemTimeProvider,
+    /** Gọi sau mỗi lần ghi của người dùng (đổi dữ liệu đồng bộ): app dùng để hẹn đồng bộ. */
+    private val onLocalWrite: () -> Unit = {}
 ) {
     // ==========================================
     // FLOWS (READ)
@@ -33,6 +35,7 @@ class EventRepository internal constructor(
                 dirty = true
             )
             scheduleDao.insertBoard(entity)
+            onLocalWrite()
             return entity.id
         }
         return board.id
@@ -47,6 +50,7 @@ class EventRepository internal constructor(
                 dirty = true
             )
         )
+        onLocalWrite()
     }
 
     suspend fun updateBoard(board: BoardEntity) {
@@ -57,6 +61,7 @@ class EventRepository internal constructor(
                 dirty = true
             )
         )
+        onLocalWrite()
     }
 
     /**
@@ -74,6 +79,7 @@ class EventRepository internal constructor(
             scheduleDao.softDeleteEventsByBoard(board.id, now)
         }
         scheduleDao.softDeleteBoard(board.id, now)
+        onLocalWrite()
     }
 
     // ==========================================
@@ -122,6 +128,7 @@ class EventRepository internal constructor(
                 )
             }
         }
+        onLocalWrite()
         return eventToInsert.id
     }
 
@@ -164,6 +171,16 @@ class EventRepository internal constructor(
                 )
             }
         }
+        onLocalWrite()
+    }
+
+    /** Đánh dấu sự kiện (và lượt hoàn thành của nó) là chỉ cục bộ: không đẩy lên agent lịch. */
+    suspend fun markEventsLocalOnly(eventIds: List<String>) {
+        if (eventIds.isEmpty()) return
+        eventIds.chunked(500).forEach { chunk ->
+            scheduleDao.markEventsLocalOnly(chunk)
+            scheduleDao.markCompletionsLocalOnly(chunk)
+        }
     }
 
     suspend fun deleteEvent(event: EventEntity) {
@@ -177,6 +194,7 @@ class EventRepository internal constructor(
         scheduleDao.softDeleteCompletionsForEvent(eventId, now)
         // Soft delete event
         scheduleDao.softDeleteEvent(eventId, now)
+        onLocalWrite()
     }
 
     // ==========================================
@@ -236,6 +254,7 @@ class EventRepository internal constructor(
                 )
             )
         }
+        onLocalWrite()
     }
 
     suspend fun setCompletion(eventId: String, date: String, isCompleted: Boolean) {
@@ -291,6 +310,7 @@ class EventRepository internal constructor(
                 )
             }
         }
+        onLocalWrite()
     }
 
     /**
@@ -312,6 +332,7 @@ class EventRepository internal constructor(
             )
             setCompletion(eventId, date, newCompleted)
         }
+        onLocalWrite()
     }
 
     fun getCompletionsForEvent(eventId: String): Flow<List<EventCompletionEntity>> =
