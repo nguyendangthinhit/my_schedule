@@ -76,3 +76,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** D-24 (doc 13 mục 3.1): ngày/giờ sự kiện là giờ Việt Nam. App đặt chuông theo múi giờ của máy; máy đặt giờ Pháp sẽ kêu lệch 5–6 tiếng.
 - **Quyết định (user "sửa luôn"):** đổi giờ sự kiện sang thời điểm chuông bằng `DateUtils.EVENT_ZONE` (Asia/Ho_Chi_Minh). Khi đặt lại chuông, nội dung lấy `reminder_note` nếu có, không thì `description`.
 - **Hệ quả:** các chỗ hiển thị "hôm nay"/giờ hiện tại trên giao diện vẫn theo múi giờ máy (chưa đổi); khi ở nước ngoài, lịch hiển thị theo giờ VN còn "hôm nay" theo giờ máy. Ô ghi chú trong màn thêm sự kiện vẫn lưu vào `description` (cột `reminder_note` hiện chỉ nhận từ agent).
+
+## 2026-12-11 — Cả app chạy theo giờ Việt Nam; thời tiết theo vị trí máy
+- **Bối cảnh:** sau quyết định chuông theo giờ VN, "hôm nay"/giờ hiện tại vẫn theo múi giờ máy. Thời tiết luôn lấy toạ độ Hà Nội (lúc mở app gọi không có context; quyền vị trí chỉ được xin khi bật lại công tắc), user đã chuyển về Đà Nẵng.
+- **Quyết định (user yêu cầu):** (a) `MyApplication` đặt `TimeZone.setDefault(Asia/Ho_Chi_Minh)` cho cả tiến trình, đặt lại khi nhận `ACTION_TIMEZONE_CHANGED` (Android tự trả múi giờ tiến trình về múi giờ máy khi đổi). Chọn cách này thay vì sửa ~80 chỗ gọi `now()`. (b) Thời tiết dùng `LocationManager` của Android (không Google Play Services, chạy được trên Redmi ROM nội địa): vị trí đã biết < 30 phút → vị trí hiện tại (mạng rồi GPS, mỗi nguồn chờ 10 giây) → toạ độ lần trước → Đà Nẵng. Mở app xin quyền vị trí nếu đang bật thời tiết. Open-Meteo gọi với `timezone=Asia/Ho_Chi_Minh`.
+- **Hệ quả:** mọi giờ hiển thị trong app là giờ VN kể cả khi ở nước ngoài. Thông báo hệ thống (giờ trên thanh trạng thái) vẫn theo máy.

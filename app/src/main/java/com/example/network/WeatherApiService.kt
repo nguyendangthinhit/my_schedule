@@ -36,11 +36,11 @@ data class OpenMeteoResponse(
 interface WeatherApiService {
     @GET("v1/forecast")
     suspend fun get7DayForecast(
-        @Query("latitude") latitude: Double = 21.0285, // Hà Nội / Việt Nam default
-        @Query("longitude") longitude: Double = 105.8542,
+        @Query("latitude") latitude: Double,
+        @Query("longitude") longitude: Double,
         @Query("daily") daily: String = "weathercode,temperature_2m_max,temperature_2m_min",
         @Query("hourly") hourly: String = "temperature_2m,weathercode",
-        @Query("timezone") timezone: String = "auto",
+        @Query("timezone") timezone: String = "Asia/Ho_Chi_Minh", // ngày/giờ dự báo theo giờ VN như cả app (D-24)
         @Query("forecast_days") forecastDays: Int = 7
     ): OpenMeteoResponse
 

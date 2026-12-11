@@ -184,11 +184,13 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
 
     private val weatherSyncRepo = WeatherSyncRepository(repository)
 
-    fun refreshWeather(context: Context? = null) {
+    /** Lấy dự báo theo vị trí máy (lần trước / Đà Nẵng nếu chưa lấy được), xem [WeatherLocationResolver]. */
+    fun refreshWeather(context: Context) {
+        val appContext = context.applicationContext
         viewModelScope.launch {
             try {
-                val coords = context?.let { com.example.util.WeatherHelper.getLastKnownCoordinates(it) }
-                weatherSyncRepo.sync7DaysWeather(lat = coords?.first, lon = coords?.second)
+                val (lat, lon) = com.example.util.WeatherLocationResolver.resolve(appContext)
+                weatherSyncRepo.sync7DaysWeather(lat = lat, lon = lon)
             } catch (e: Exception) {
                 // Keep existing cached weather if offline
             }
@@ -198,8 +200,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
     init {
         // 10 danh mục mặc định do AppDatabase tạo (updated_at=0, dirty=0). Không tạo lại ở đây: danh mục đã xoá mềm
         // sẽ bị hồi sinh và đẩy lên đè lệnh xoá, và insert REPLACE xoá dây chuyền sự kiện của nó (doc 14 mục 6).
-        // Sync 7-day weather forecast into database
-        refreshWeather()
+        // Thời tiết: MainActivity gọi refreshWeather(context) khi mở app, sau khi xin quyền vị trí
     }
 
     fun setSelectedDate(date: LocalDate) {

@@ -23,7 +23,7 @@ app/src/main/java/com/example/
   network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
-                   DateUtils, LunarCalendarHelper, ThemeHelper, WeatherHelper
+                   DateUtils (EVENT_ZONE, applyVietnamTimeZone), LunarCalendarHelper, ThemeHelper, WeatherHelper, WeatherLocationResolver (toạ độ thời tiết)
   viewmodel/       ScheduleViewModel, AIChatViewModel, AIWeeklyReviewViewModel, DashboardViewModel
   viewmodels/      EventViewModel (thư mục thứ hai, tên gần giống)
   ui/screens/      Home, Calendar, AI, AIStudyPlanner, AIWeeklyReview, AddEvent, CategoryDetail, DashboardOverview, Stats, Settings, Welcome, Main
@@ -34,7 +34,7 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 ```
 
 ## 4. Entry point, state
-`MainActivity` → `AppNavigation` → `MainScreen`/`add_event`. `MyApplication` giữ `database` và `repository` (lazy), ViewModel lấy từ đây. Cài đặt (theme, key AI, bật/tắt chuông, lịch âm, thời tiết) trong SharedPreferences (`AiConfigHelper`, `NotificationHelper`, `ThemeHelper`). Cờ seed mẫu: `sample_data_prefs`.
+`MainActivity` → `AppNavigation` → `MainScreen`/`add_event`. `MyApplication` giữ `database` và `repository` (lazy), ViewModel lấy từ đây; `onCreate` đặt múi giờ mặc định của tiến trình là Asia/Ho_Chi_Minh và đặt lại khi nhận `ACTION_TIMEZONE_CHANGED`. Thời tiết làm mới từ `MainActivity` khi mở app (xin quyền vị trí trước nếu chưa có). Cài đặt (theme, key AI, bật/tắt chuông, lịch âm, thời tiết) trong SharedPreferences (`AiConfigHelper`, `NotificationHelper`, `ThemeHelper`). Cờ seed mẫu: `sample_data_prefs`.
 
 ## 5. Module chính
 | Component | Vai trò / nguồn dữ liệu |

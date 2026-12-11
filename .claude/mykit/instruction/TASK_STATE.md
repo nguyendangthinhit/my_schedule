@@ -1,7 +1,11 @@
 # TASK_STATE
 
 ## Current task
-**7. Chuông theo giờ Việt Nam (D-24)** — xong 2026-12-11: `DateUtils.EVENT_ZONE`, `NotificationHelper.scheduleEventReminder`; đặt lại chuông ưu tiên `reminder_note`. Test `util/EventZoneAlarmTest` (máy giờ Paris vẫn kêu đúng giờ VN); 71 test qua; đã cài Samsung. Chưa đổi: "hôm nay" trên giao diện vẫn theo múi giờ máy.
+**8. Cả app theo giờ Việt Nam + thời tiết theo vị trí máy** — code xong 2026-12-11 (user yêu cầu). `DateUtils.applyVietnamTimeZone` gọi ở `MyApplication` + khi đổi múi giờ; `util/WeatherLocationResolver.kt` (vị trí máy → lần trước → Đà Nẵng); `MainActivity` xin quyền vị trí rồi làm mới thời tiết; bỏ `WeatherHelper.getLastKnownCoordinates`. Test `VietnamTimeZoneTest`, `WeatherLocationResolverTest`; 75 test qua; đã cài Samsung, màn xin quyền vị trí hiện khi mở app.
+- User xác nhận trên Samsung 2026-12-11: cấp quyền vị trí, thời tiết ra Đà Nẵng.
+- Chưa kiểm chứng: Redmi (nhà cung cấp vị trí mạng của ROM nội địa).
+
+**7. Chuông theo giờ Việt Nam (D-24)** — xong 2026-12-11: `DateUtils.EVENT_ZONE`, `NotificationHelper.scheduleEventReminder`; đặt lại chuông ưu tiên `reminder_note`. Test `util/EventZoneAlarmTest` (máy giờ Paris vẫn kêu đúng giờ VN); 71 test qua; đã cài Samsung. "Hôm nay" trên giao diện: xong ở task 8.
 
 **6. Màn kết nối đồng bộ (quét QR, doc 14 mục 8.1)** — code xong, 70 unit test qua, cài lên Samsung chạy được (2026-12-11). User chọn "làm QR như doc".
 - `sync/SyncQrPayload.kt` (đọc QR `{url, token}`, chỉ HTTPS), `sync/SyncConnection.kt` (thử `/status` bằng token mới, chỉ lưu khi được chấp nhận, đo lệch giờ, đồng bộ lần đầu), `viewmodel/SyncSettingsViewModel.kt`, `ui/components/SyncSettingsCard.kt` (thêm 1 mục vào `SettingsScreen`). Thư viện `zxing-android-embedded` 4.3.0 (quét trên máy, không cần Google Play Services; tự xin quyền camera).

@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.TimeZone
 
 object DateUtils {
     /**
@@ -12,6 +13,15 @@ object DateUtils {
      * điện thoại đang đặt múi giờ khác (ví dụ ở Pháp). Mốc epoch ms (`updated_at`...) vẫn là UTC.
      */
     val EVENT_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
+
+    /**
+     * Đặt múi giờ mặc định của cả tiến trình app là giờ Việt Nam: mọi `LocalDate.now()`, "hôm nay", widget, AI...
+     * đều theo giờ VN dù máy đặt múi giờ khác. Android đặt lại múi giờ của tiến trình khi người dùng đổi múi giờ
+     * hệ thống, nên [com.example.MyApplication] gọi lại hàm này khi nhận `ACTION_TIMEZONE_CHANGED`.
+     */
+    fun applyVietnamTimeZone() {
+        TimeZone.setDefault(TimeZone.getTimeZone(EVENT_ZONE))
+    }
 
     fun getVietnameseDayOfWeek(dayOfWeek: DayOfWeek, short: Boolean = false): String {
         return when (dayOfWeek) {

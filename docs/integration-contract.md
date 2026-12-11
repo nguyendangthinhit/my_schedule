@@ -7,7 +7,7 @@ App Android là client duy nhất. Không có server riêng. Nguồn: `app/src/m
 |---|---|---|---|---|
 | Google Gemini | `https://generativelanguage.googleapis.com/` | `POST v1beta/models/{model}:generateContent` | API key trong query `key=` | Prompt + ngữ cảnh lịch |
 | Groq (tương thích OpenAI) | `https://api.groq.com/` | `POST openai/v1/chat/completions` | Header `Authorization: Bearer <key>` | Messages + ngữ cảnh lịch |
-| Open-Meteo | `https://api.open-meteo.com/` | `GET v1/forecast` (`latitude`, `longitude`, `daily`, `hourly`, `timezone=auto`, `forecast_days=7`) | Không cần | Tọa độ (mặc định Hà Nội 21.0285, 105.8542) |
+| Open-Meteo | `https://api.open-meteo.com/` | `GET v1/forecast` (`latitude`, `longitude`, `daily`, `hourly`, `timezone=Asia/Ho_Chi_Minh`, `forecast_days=7`) | Không cần | Tọa độ máy (`util/WeatherLocationResolver`: vị trí hiện tại → vị trí lần trước → Đà Nẵng 16.0544, 108.2022) |
 | Nager.Date | `https://date.nager.at/` | `GET api/v3/PublicHolidays/{year}/{countryCode}`, `GET api/v3/NextPublicHolidays/{countryCode}` | Không cần | Năm, mã nước (VN) |
 
 ## 2. Trách nhiệm

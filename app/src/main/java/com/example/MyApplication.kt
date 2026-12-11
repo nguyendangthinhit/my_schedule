@@ -1,6 +1,11 @@
 package com.example
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
 import com.example.data.SampleDataSeeder
@@ -10,7 +15,9 @@ import com.example.sync.SyncApi
 import com.example.sync.SyncConnection
 import com.example.sync.SyncEngine
 import com.example.sync.SyncScheduler
+import com.example.util.DateUtils
 import com.example.util.NotificationHelper
+import com.example.widget.WidgetUpdateHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,6 +47,19 @@ class MyApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Toàn app chạy theo giờ Việt Nam (D-24), kể cả sau khi người dùng đổi múi giờ máy
+        DateUtils.applyVietnamTimeZone()
+        ContextCompat.registerReceiver(
+            this,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    DateUtils.applyVietnamTimeZone()
+                    WidgetUpdateHelper.updateAllWidgets(context)
+                }
+            },
+            IntentFilter(Intent.ACTION_TIMEZONE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         NotificationHelper.createNotificationChannels(this)
         com.example.util.AiConfigHelper.getEffectiveApiKey(this)
 

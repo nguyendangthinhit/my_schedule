@@ -1,8 +1,11 @@
 package com.example
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -19,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.MyScheduleTheme
 import com.example.util.ThemeMode
+import com.example.util.WeatherHelper
 import com.example.viewmodel.ScheduleViewModel
 import com.example.viewmodel.ScheduleViewModelFactory
 
@@ -35,10 +39,22 @@ class MainActivity : ComponentActivity() {
       val repository = (applicationContext as MyApplication).repository
       val scheduleViewModel: ScheduleViewModel = viewModel(factory = ScheduleViewModelFactory(repository))
 
+      // Thời tiết theo vị trí máy: chưa có quyền vị trí thì xin, xong (cấp hay không) vẫn lấy dự báo
+      val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+      ) { scheduleViewModel.refreshWeather(this@MainActivity) }
+
       LaunchedEffect(Unit) {
         scheduleViewModel.initThemeSettings(this@MainActivity)
         scheduleViewModel.initNotificationSettings(this@MainActivity)
         scheduleViewModel.initWeatherSettings(this@MainActivity)
+        if (WeatherHelper.isWeatherEnabled(this@MainActivity) && !WeatherHelper.hasLocationPermission(this@MainActivity)) {
+          locationPermissionLauncher.launch(
+            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
+          )
+        } else {
+          scheduleViewModel.refreshWeather(this@MainActivity)
+        }
       }
 
       val themeMode by scheduleViewModel.themeMode.collectAsState()

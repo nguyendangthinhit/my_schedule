@@ -1,12 +1,10 @@
 package com.example.util
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
-import android.location.Location
 import android.location.LocationManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
@@ -64,36 +62,6 @@ object WeatherHelper {
             false
         }
         return isGpsEnabled || isNetworkEnabled
-    }
-
-    /**
-     * Lấy tọa độ vị trí gần nhất của thiết bị nếu có quyền và dịch vụ bật.
-     * Trả về Pair(latitude, longitude), hoặc null nếu chưa lấy được.
-     */
-    @SuppressLint("MissingPermission")
-    fun getLastKnownCoordinates(context: Context): Pair<Double, Double>? {
-        if (!hasLocationPermission(context)) return null
-        val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-
-        var bestLocation: Location? = null
-        try {
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                val gpsLoc = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                if (gpsLoc != null) bestLocation = gpsLoc
-            }
-            if (bestLocation == null && locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                val netLoc = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-                if (netLoc != null) bestLocation = netLoc
-            }
-            if (bestLocation == null && locationManager.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
-                val passiveLoc = locationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER)
-                if (passiveLoc != null) bestLocation = passiveLoc
-            }
-        } catch (_: Exception) {
-            // Ignore security exception or disabled providers
-        }
-
-        return bestLocation?.let { Pair(it.latitude, it.longitude) }
     }
 
     /**
