@@ -22,7 +22,7 @@ Mục tiêu, phạm vi và nguyên tắc nằm ở `vision-and-scope.md`; doc n�
          │                       │ cho phép                  │
          ▼                       ▼                           ▼
      9router               AGENT CODE            AGENT LỊCH (API/MCP, chạy trên mạng)
-  (localhost:20128/v1)   claude -p / codex exec    giữ luật "không xoá/dời"
+  (localhost:20128/v1)   codex exec                giữ luật "không xoá/dời"
          │                 trên repo + nhánh git              │
          ▼                                                    ▼
    nhà cung cấp model                                 Supabase (DB lịch duy nhất)
@@ -41,7 +41,7 @@ Mặc định Python. Chỉ dùng Go ở chỗ bắt buộc hoặc Go tốt hơn
 | Lõi agent chính (định tuyến, vòng gọi công cụ qua 9router, duyệt, job, SQLite) | Python | Dễ thử prompt và logic; SDK OpenAI-compatible và MCP sẵn |
 | Backend web | Python (cùng tiến trình với lõi) | Không tách thêm tiến trình |
 | Giao diện web | HTML/JS | Như nhau với mọi backend |
-| Lớp bọc agent code (`claude -p`, `codex exec`) | Python | Tiến trình con, timeout, huỷ làm được bằng asyncio; tách sang Go không có lợi |
+| Lớp bọc agent code (`codex exec`) | Python | Tiến trình con, timeout, huỷ làm được bằng asyncio; tách sang Go không có lợi |
 | Cổng Zalo | Go | Bắt buộc: Za-go là thư viện Go |
 | Agent lịch | Chưa chốt | Chọn cùng nền tảng chạy (doc 20) |
 | Agent bộ nhớ (phạm vi 2) | Python | Phải so với Mem0, Graphiti (thư viện Python) |
@@ -51,7 +51,7 @@ Quy tắc khi gặp phần mới: viết Python; chỉ chuyển sang Go khi thư
 ### Cổng Zalo [Go]
 
 - Một file chạy nhỏ, chỉ làm cầu: giữ phiên Zalo qua Za-go, chuyển tin vào cho lõi, gửi tin lõi yêu cầu. Không chứa logic: allowlist, định tuyến, duyệt đều ở lõi Python (một chỗ duy nhất).
-- Giao tiếp qua HTTP ở `127.0.0.1`, hai chiều, kèm token chung: cổng `POST` tin vào tới lõi; lõi gọi `POST /send` của cổng để trả lời. Hợp đồng chi tiết ở `zalo-channel.md` (chưa viết).
+- Giao tiếp qua HTTP ở `127.0.0.1`, hai chiều, kèm token chung: cổng `POST` tin vào tới lõi; lõi gọi `POST /send` của cổng để trả lời. Hợp đồng chi tiết ở `zalo-channel.md` (đã duyệt).
 - Lõi Python khởi chạy cổng như tiến trình con và tự khởi động lại khi cổng chết, nên chủ chỉ chạy một lệnh. Cổng chết thì web vẫn dùng được, chỉ mất kênh Zalo.
 
 Phạm vi 1 giai đoạn đầu gồm 3 khối: agent chính (kèm web), agent code, agent lịch. Calendar_Asisstant (Gmail, Slack, Teams, Google Chat) hoãn, chưa nối và chưa sửa; sau này sẽ ghi vào agent lịch như một client nữa.
@@ -78,20 +78,20 @@ Mỗi ranh giới là một điểm thay được mà không sửa phần còn l
 
 | Ranh giới | Phía agent chính | Phía kia | Doc chi tiết |
 |---|---|---|---|
-| Kênh | Giao diện kênh (nhận tin, gửi tin); 2 cài đặt: web và Zalo | Trình duyệt localhost; cổng Zalo (Go) qua HTTP localhost | `web-interface.md`, `zalo-channel.md` (chưa viết) |
-| Model | Client OpenAI-compatible | 9router | `model-gateway-9router.md` (chưa viết) |
-| Công cụ code | Lớp bọc CLI | `claude`, `codex` | `code-agent-invocation-contract.md` (chưa viết) |
+| Kênh | Giao diện kênh (nhận tin, gửi tin); 2 cài đặt: web và Zalo | Trình duyệt localhost; cổng Zalo (Go) qua HTTP localhost | `web-interface.md` (chưa viết), `zalo-channel.md` (đã duyệt) |
+| Model | Client OpenAI-compatible | 9router | `model-gateway-9router.md` (đã duyệt) |
+| Công cụ code | Lớp bọc CLI | `codex` (D-20) | `code-agent-invocation-contract.md` (chưa viết) |
 | Công cụ lịch | Client MCP | Agent lịch | `calendar-agent-mcp-tools.md` (nháp) |
 
 ## 4. Luồng chính
 
 Luồng 1 đến 3 giống nhau dù tin đến từ web hay Zalo; kết quả trả về đúng kênh đã gửi.
 
-Hội thoại trên web và trên Zalo tách biệt, không chung ngữ cảnh hay lịch sử chat (D-17). Job và log nằm chung SQLite nên bảng job trên web hiện mọi job, kể cả job giao từ Zalo; yêu cầu duyệt chỉ trả lời được ở đúng kênh đã tạo ra nó (D-18). Hành động được làm không cần duyệt vẫn đi qua lớp harness giới hạn phạm vi (D-18).
+Hội thoại trên web và trên Zalo tách biệt, không chung ngữ cảnh hay lịch sử chat (D-17). Job và log nằm chung SQLite nên bảng job trên web hiện mọi job, kể cả job giao từ Zalo; (D-23, 2026-12-11: yêu cầu duyệt trả lời được ở cả web và Zalo; câu cũ sau đây đã bị thay) yêu cầu duyệt chỉ trả lời được ở đúng kênh đã tạo ra nó (D-18). Hành động được làm không cần duyệt vẫn đi qua lớp harness giới hạn phạm vi (D-18).
 
 1. **Lệnh có tiền tố** (`/code`, `/lich`, `/trangthai`...): kênh → xác thực → định tuyến bằng luật, không gọi model → công cụ → kết quả về kênh.
 2. **Tin tự nhiên**: xác thực → model qua 9router chọn công cụ và tham số → nếu là hành động ghi thì xin duyệt → duyệt (nút trên web hoặc `/duyet <mã>` trên Zalo) → thực thi → kết quả về kênh.
-3. **Job code**: tạo job (mã riêng, lưu SQLite) → `claude -p` hoặc `codex exec` chạy nền trong thư mục cho phép → tóm tắt ngắn về kênh; bản đầy đủ lưu file log, xem được trên web.
+3. **Job code**: tạo job (mã riêng, lưu SQLite) → `codex exec` chạy nền trong thư mục cho phép → tóm tắt ngắn về kênh; bản đầy đủ lưu file log, xem được trên web.
 4. **Lịch tự động** (hoãn): Gmail/Slack... → Calendar_Asisstant → agent lịch (kiểm trùng, gắn cảnh báo) → Supabase. Chưa làm ở giai đoạn đầu.
 5. **Đồng bộ app**: my_schedule đẩy thay đổi từ Room lên và kéo dữ liệu mới về qua API của agent lịch (HTTPS) ⇄ Supabase, xung đột lấy bản `updatedAt` mới hơn. Luật "không xoá/dời" chỉ kiểm ở agent lịch.
 6. **Tin Zalo từ ID lạ hoặc từ nhóm**: bỏ qua và ghi log.
@@ -130,6 +130,7 @@ Log job có cấu trúc (mã job, dự án, task, thời điểm, kết quả, c
 - [x] Ngôn ngữ: Python làm lõi, Go cho cổng Zalo; phần mới mặc định Python (chốt 2026-11-17, D-16).
 - [ ] Ngôn ngữ agent lịch: chọn cùng nền tảng chạy.
 - [x] Chat trên web và trên Zalo tách biệt, không liên quan nhau (chốt 2026-11-17, D-17).
-- [x] Bảng job trên web hiện mọi job; duyệt ở đúng kênh tạo yêu cầu; hành động không cần duyệt vẫn bị bọc harness (chốt 2026-11-17, D-18).
-- [ ] Claude và Codex dùng đăng nhập sẵn có hay đi qua 9router.
+- [x] Bảng job trên web hiện mọi job; duyệt ở đúng kênh tạo yêu cầu (đổi 2026-12-11, D-23: duyệt ở cả hai kênh); hành động không cần duyệt vẫn bị bọc harness (chốt 2026-11-17, D-18).
+- [x] Agent code chỉ dùng Codex (D-20, 2026-11-24).
+- [x] Codex dùng tài khoản ChatGPT chủ đã đăng nhập sẵn (2026-11-25); kiểm khi chạy thử thật.
 - [ ] Tin gửi lúc agent tắt có được Za-go nhận lại không (thử ở Pha 0).

@@ -13,7 +13,7 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | Agent chính | Bộ điều phối chạy trên laptop: nhận tin từ web hoặc Zalo, xác thực người gửi, định tuyến, xin duyệt, quản lý job, trả kết quả |
 | Giao diện web | Trang web của agent chính ở `127.0.0.1`: chat, xem job và log, duyệt. Giao diện chính khi ngồi ở laptop |
 | Kênh | Nơi chủ chat với agent chính: web (localhost) hoặc Zalo (khi ra ngoài). Hai kênh làm được cùng việc nhưng hội thoại tách biệt (D-17) |
-| Agent code | Lớp bọc `claude -p` / `codex exec`, chạy trên repo trong danh sách cho phép; chỉ đọc mặc định, sửa trên nhánh git riêng |
+| Agent code | Lớp bọc `codex exec` (chỉ Codex, D-20), chạy trên repo trong danh sách cho phép; chỉ đọc mặc định, sửa trên nhánh git riêng |
 | Agent lịch | Dịch vụ API/MCP chạy trên mạng, đứng trước DB lịch duy nhất; giữ luật "không xoá/dời" |
 | Calendar_Asisstant | Dự án có sẵn, lấy lịch từ Gmail, Slack, Teams, Google Chat. Hoãn, chưa nối với agent lịch (tên giữ đúng chính tả của thư mục) |
 | my_schedule | App lịch cá nhân Android. Room là bản sao cục bộ, đồng bộ hai chiều qua API của agent lịch |
@@ -34,7 +34,7 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | Log job có cấu trúc | Bản ghi gồm mã job, dự án, task, thời điểm, kết quả, commit; là điểm nối cho phạm vi 2 |
 | Chỉ đọc mặc định | Mọi công cụ khởi đầu ở quyền đọc; ghi cần duyệt |
 | Kit doc-first | Bộ tài liệu đặt trong repo để agent code đọc trước khi sửa. Mô tả đầy đủ ở `doc-first-kit.md` (chưa viết) |
-| Pha 0 / spike | Thử nhanh trước khi viết mã: Za-go, 9router, `claude -p`, `codex exec` |
+| Pha 0 / spike | Thử nhanh trước khi viết mã: Za-go, 9router, `codex exec` |
 | Phạm vi 1 / 2 | 1: agent chính, agent code, agent lịch. 2: agent bộ nhớ dự án (NCKH lần 2), chỉ chừa chỗ nối |
 
 ### Lịch và dữ liệu
@@ -62,7 +62,7 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-05 | 03/11 | Kênh và công cụ code nằm sau giao diện riêng để thay được | `system-architecture.md` mục 3 |
 | D-06 | 04/11 | Một DB lịch duy nhất (Supabase) sau agent lịch API/MCP; agent chính không giữ lịch riêng | `system-architecture.md` |
 | D-07 | 04/11 | Agent chính giữ SQLite cục bộ chỉ cho job và log | `job-queue-and-logging.md` (chưa viết) |
-| D-08 | 04/11, chốt lại 07/11 | my_schedule và Calendar_Asisstant chỉ gặp nhau qua agent lịch. 07/11: my_schedule đồng bộ qua API của agent lịch, không nối thẳng Supabase (ISS-001); RLS/trigger phía DB để sau | `calendar-sync-my-schedule.md` (chưa viết) |
+| D-08 | 04/11, chốt lại 07/11 | my_schedule và Calendar_Asisstant chỉ gặp nhau qua agent lịch. 07/11: my_schedule đồng bộ qua API của agent lịch, không nối thẳng Supabase (ISS-001); RLS/trigger phía DB để sau | `calendar-sync-my-schedule.md` (nháp) |
 | D-09 | 04/11 | `events` thêm `source` và `external_id` | `calendar-data-model.md` (chưa viết) |
 | D-10 | 05/11 | Bộ doc riêng 24 loại cho dự án agent thay bộ 11 loại; viết từng doc, doc cần nghĩ thì dừng và ghi câu hỏi mở; hoãn bước 2 đến 4 của setup bộ kit | `doc-map.md` |
 | D-11 | 07/11 | Agent lịch chạy như dịch vụ trên mạng, không đặt trên máy cá nhân, để điện thoại đồng bộ khi máy tắt. Nền tảng chưa chọn (ISS-002) | `deployment-and-operations.md` (chưa viết) |
@@ -73,7 +73,9 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-16 | 17/11 | Lõi agent chính (kèm backend web, lớp bọc agent code) viết bằng Python; cổng Zalo viết bằng Go vì Za-go là thư viện Go, chạy thành tiến trình riêng, nối với lõi qua HTTP localhost. Phần mới mặc định Python, chỉ dùng Go khi bắt buộc hoặc tốt hơn rõ rệt và ghi lý do | `system-architecture.md` mục 1 |
 | D-17 | 17/11 | Hội thoại trên web và trên Zalo tách biệt, không chung ngữ cảnh hay lịch sử chat | `system-architecture.md` mục 4 |
 | D-18 | 17/11 | Bảng job trên web hiện mọi job (kể cả job giao từ Zalo); yêu cầu duyệt chỉ trả lời được ở kênh đã tạo ra nó; hành động được làm không cần duyệt vẫn bị bọc harness để agent không tự làm mọi việc | `system-architecture.md` mục 4, `approval-and-permissions.md` |
-| D-19 | 17/11 | Mã app my_schedule: bản chính ở ổ C (Android Studio), bản clone ở ổ D chỉ để đọc, `git pull` trước khi đọc; việc cần máy ảo ghi chú để Claude Code bên dự án app làm; codebase agent và bộ kit sẽ push lên git để đồng bộ; `my_schedule/` nằm trong `.gitignore` của repo `Agent` (hai repo tách nhau, không submodule) | `DECISIONS.md` |
+| D-23 | 11/12 | Thay một phần D-18: mọi yêu cầu duyệt được ở cả web (nút) và Zalo (`/duyet <mã>`), quyết định đầu thắng, kết quả báo về kênh gốc. Chấp nhận rủi ro T19 | `approval-and-permissions.md`, `security-and-threat-model.md` T19 |
+| D-19 | 17/11 | Mã app my_schedule: bản chính ở ổ C (Android Studio), bản clone ở ổ D chỉ để đọc, `git pull` trước khi đọc; việc cần máy ảo ghi chú để trợ lý code bên dự án app làm; codebase agent và bộ kit sẽ push lên git để đồng bộ; `my_schedule/` nằm trong `.gitignore` của repo `Agent` (hai repo tách nhau, không submodule) | `DECISIONS.md` |
+| D-20 | 24/11 | Agent code chỉ dùng Codex (`codex exec`) dưới máy; agent chính gọi xuống máy chỉ qua Codex, Codex làm phần còn lại. Bỏ CLI code khác khỏi phạm vi 1 | `DECISIONS.md` |
 
 ## 3. Quyết định đang chờ
 
@@ -82,7 +84,7 @@ Chưa chốt, đã có đề xuất hoặc đang chờ thông tin. Chi tiết v�
 | Chủ đề | Đề xuất / tình trạng | Chờ |
 |---|---|---|
 | Ngôn ngữ agent lịch | Chọn cùng nền tảng chạy | Doc 20 |
-| Claude và Codex | Đăng nhập sẵn có, hoặc đi qua 9router | Kiểm `--help` |
+| Codex | Chốt 2026-11-25: tài khoản ChatGPT chủ đã đăng nhập sẵn | Kiểm khi code xong và chạy thử thật |
 | Bot Zalo | Tài khoản riêng hay tài khoản chính | User |
 | Model cho agent chính | Chọn sau khi mua API; cần hỗ trợ gọi công cụ | User |
 | Tin gửi lúc agent tắt | Za-go có nhận lại khi bật không | Spike Pha 0 |
