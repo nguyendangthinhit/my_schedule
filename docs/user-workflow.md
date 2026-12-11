@@ -1,6 +1,6 @@
 # My Schedule – User Workflow (mô tả DỰ ÁN CŨ, BẢN NHÁP)
 
-Nguồn: suy ra từ code và ghi chú (`project_state.md`, `AI_CHAT_TEST_NOTES.md`, `TEMP_AI_FIX_NOTES.md`). **Chưa phỏng vấn user**, nên từng luồng chờ user xác nhận. Luồng → chức năng → dữ liệu đối chiếu `docs/architecture.md`.
+Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`, `docs/archive/TEMP_AI_FIX_NOTES.md`). **Chưa phỏng vấn user**, nên từng luồng chờ user xác nhận. Luồng → chức năng → dữ liệu đối chiếu `docs/architecture.md`.
 
 ## Vai trò
 | Vai trò | Mô tả |
@@ -25,7 +25,7 @@ Nguồn: suy ra từ code và ghi chú (`project_state.md`, `AI_CHAT_TEST_NOTES.
 
 ## Luồng 4. AI lên lịch hàng loạt (dán danh sách)
 - Bắt đầu: tab "Trợ lý AI", dán danh sách buổi học/việc.
-- Bước: app gửi AI → AI trả khối `schedule_json` → app hiển thị thẻ chọn từng buổi → người dùng tích chọn → bấm "AI thêm vào lịch trình".
+- Bước: app gửi AI → AI trả khối `schedule_json` → app hiển thị thẻ chọn từng buổi → người dùng tích chọn → bấm "AI thêm vào lịch trình". Mỗi thẻ có thể kèm cảnh báo vàng (⚠): AI thiếu/sai ngày-giờ-tên phải đoán, đụng giờ lịch có sẵn, trùng hệt lịch có sẵn hoặc trùng trong cùng lô (hai loại trùng bị bỏ tick sẵn). Khi AI lỗi, nếu câu có từ như "lịch"/"việc" thì chỉ hiện lịch mẫu do app tạo (có nhãn, không tick sẵn); khi AI đã trả lời thì app không tự bịa lịch mẫu.
 - Kết quả: sự kiện được ghi qua Repository. AI chỉ đặt `important: true` khi người dùng nói rõ sự kiện quan trọng; thẻ chọn lịch chưa có nút bật/tắt cờ này (sửa lại ở màn sự kiện).
 - Lỗi/ngoại lệ (đã code): key bị 429/5xx → xoay key; Gemini lỗi → thử chuỗi model dự phòng rồi sang Groq (và ngược lại); AI lỗi hẳn mà tin nhắn đúng định dạng `Thứ 2 (02/11) - Môn, phòng — 09:15–11:15` → `parsePastedSchedule` đọc cục bộ; vẫn lỗi → hiện lỗi gốc của nhà cung cấp.
 
@@ -33,7 +33,8 @@ Nguồn: suy ra từ code và ghi chú (`project_state.md`, `AI_CHAT_TEST_NOTES.
 - Bắt đầu: nhắn "xóa lịch đánh cầu" ở tab Trợ lý AI.
 - Bước: AI nhận danh sách lịch có mã E1, E2... → đề xuất khối `delete_json` → app hiện thẻ xác nhận "Xóa N lịch" / "Hủy".
 - Kết quả: chỉ khi bấm Xóa mới gọi `deleteEvents` (xóa mềm). Hủy thì không đổi gì. Sửa = `delete_json` + `schedule_json` trong cùng câu trả lời.
-- Ngoại lệ: câu mơ hồ → AI phải hỏi lại. **Chưa test thực tế trên máy** (`AI_CHAT_TEST_NOTES.md`).
+- Ngoại lệ: câu mơ hồ → AI phải hỏi lại. **Chưa test thực tế trên máy** (kịch bản: `docs/testing-acceptance.md` mục 5-9).
+- Tiện ích: nút copy dưới mỗi tin nhắn trong chat, cả của người dùng lẫn AI (`ui/screens/AIScreen.kt`).
 
 ## Luồng 6. Hỏi đáp về lịch
 - Bắt đầu: hỏi ở tab Trợ lý AI ("tuần này còn việc gì chưa xong?").
@@ -43,7 +44,8 @@ Nguồn: suy ra từ code và ghi chú (`project_state.md`, `AI_CHAT_TEST_NOTES.
 - Bắt đầu: đến mốc `start - remind_before_minutes`.
 - Kết quả: `NotificationReceiver` hiện thông báo (và chuông nếu bật trong Cài đặt). Có nút "thử thông báo" trong Cài đặt.
 - **Sự kiện quan trọng** (`is_important`): dùng kênh riêng, luôn kêu và rung kể cả khi tắt chuông trong Cài đặt; hiện thông báo nổi (heads-up); khi máy khóa/tắt màn hình thì bật sáng màn hình `ImportantEventActivity` (tiêu đề, giờ, ghi chú; nút "Đã xem", "Hoàn thành", "Mở ứng dụng"). Khi đang dùng máy, Android chỉ hiện banner nổi. Vẫn tôn trọng công tắc tổng "bật thông báo".
-- Ngoại lệ: tắt thông báo/chuông trong Cài đặt; chưa có thông tin về hành vi sau khi khởi động lại máy.
+- Sau khi khởi động lại máy hoặc cập nhật app: Android xóa mọi báo thức của app; `BootReceiver` tự đặt lại toàn bộ chuông từ Room (không cần mở app). Trên Redmi/HyperOS phải bật "Tự khởi động" cho app, xem `docs/deployment.md` mục 2b.
+- Ngoại lệ: tắt thông báo/chuông trong Cài đặt; HyperOS/MIUI chặn nền nếu chưa cấu hình mục 2b.
 
 ## Luồng 8. Cài đặt
 Quản lý danh mục (thêm/xóa, 18 màu), nhập danh sách API key Gemini/Groq, chọn nhà cung cấp và model, bật/tắt thông báo, chuông, lịch âm, thời tiết GPS, giao diện sáng/tối/hệ thống.

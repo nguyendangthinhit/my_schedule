@@ -26,7 +26,7 @@ Ngày rà soát code: 2026-11-20. Code là source of truth. Mục "chưa có th�
 | Kiến trúc | MVVM + Repository (`viewmodel/`, `data/EventRepository.kt`) |
 | Lưu trữ | Room, DB `schedule_database`, version 5 (`AppDatabase.kt`) |
 | Mạng | Retrofit: Gemini, Groq, Open-Meteo, Nager.Date |
-| Chuông báo | AlarmManager + NotificationManager (`util/NotificationHelper.kt`, `NotificationReceiver.kt`); sự kiện quan trọng: kênh riêng + full-screen intent + `ImportantEventActivity` |
+| Chuông báo | AlarmManager + NotificationManager (`util/NotificationHelper.kt`, `NotificationReceiver.kt`; `BootReceiver.kt` đặt lại chuông sau khởi động lại máy/cập nhật app); sự kiện quan trọng: kênh riêng + full-screen intent + `ImportantEventActivity` |
 
 ### 1.4 Thành phần và trách nhiệm
 | Thành phần | Vị trí | Trách nhiệm |
@@ -50,7 +50,7 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v5)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v6)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
@@ -61,11 +61,11 @@ UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_da
 ### 1.8 Hiện trạng so với đích
 | Hạng mục | Hiện trạng | Đích |
 |---|---|---|
-| Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`) | Đã có (Room v5) | |
+| Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`) | Đã có (Room v6) | |
 | Xóa mềm qua Repository | Đã có (`EventRepository.deleteEventById`) | |
 | Remote/Supabase, đăng nhập, SyncEngine | Chưa có (không thấy code) | Sync hai chiều |
 | Phiên bản web, agent | Chưa có | Ý tưởng trong `note.txt` |
-| Sự kiện quan trọng nổi toàn màn hình | Đã có (2026-11-20, chưa test tay): cờ `is_important`, kênh thông báo `schedule_event_channel_important`, `util/ImportantEventActivity.kt` | |
+| Sự kiện quan trọng nổi toàn màn hình | Đã có (2026-11-20, user test tay đạt 2026-11-21): cờ `is_important`, kênh thông báo `schedule_event_channel_important`, `util/ImportantEventActivity.kt` | |
 
 Truy vấn đọc trong `ScheduleDao.kt` đã lọc `deleted_at IS NULL` (kể cả JOIN với `boards`); chỉ `getEventByIdIncludeDeleted` và một truy vấn board theo id có chủ ý lấy cả bản đã xóa. Chưa kiểm tra các truy vấn ngoài DAO (widget, analytics).
 
@@ -84,7 +84,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 | Bảng | Cột quan trọng | Sync? |
 |---|---|---|
 | `boards` | `id` (UUID), `name`, `colorHex`, `isVisible`, `sortOrder`, `updatedAt`, `deletedAt`, `dirty` | Có |
-| `events` | `id`, `title`, `description`, `board_id`, `start_date` (yyyy-MM-dd), `start_time`/`end_time` (HH:mm), `is_all_day`, `repeat_rule` (NONE/DAILY/WEEKLY/MONTHLY), `repeat_days`, `repeat_end_date`, `is_completed`, `has_reminder`, `is_important` (mặc định 0, v5), `updated_at`, `deleted_at`, `dirty` | Có |
+| `events` | `id`, `title`, `description`, `board_id`, `start_date` (yyyy-MM-dd), `start_time`/`end_time` (HH:mm), `is_all_day`, `repeat_rule` (NONE/DAILY/WEEKLY/MONTHLY), `repeat_days`, `repeat_end_date`, `is_completed`, `has_reminder`, `is_important` (mặc định 0, v5), `location`, `reminder_note`, `source` (mặc định `app`), `external_id` (v6; unique cặp `source`+`external_id`), `created_at`, `updated_at`, `deleted_at`, `dirty` | Có |
 | `reminders` | `id`, `event_id`, `remind_before_minutes`, `is_triggered`, `notification_id`, + 3 cột sync | Có |
 | `event_completions` | `id`, `event_id`, `occurrence_date`, `is_completed`, `completed_at`, + 3 cột sync | Có |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
@@ -97,8 +97,8 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 - **Quyết định user (2026-11-20): chuẩn là snake_case.** Áp dụng cho dự án mới; code cũ chưa đổi.
 
 ### 2.3 Migration
-- Khai báo trong `AppDatabase.kt`: `MIGRATION_2_3`, `MIGRATION_3_4` (số → UUID, thêm cột sync), `MIGRATION_4_5` (thêm `events.is_important`). Schema xuất ra `app/schemas/.../5.json` (`exportSchema = true`).
-- **Rủi ro:** `fallbackToDestructiveMigration(true)` (`AppDatabase.kt:280`): nếu thiếu migration, Room xóa toàn bộ dữ liệu thay vì báo lỗi.
+- Khai báo trong `AppDatabase.kt`: `MIGRATION_2_3`, `MIGRATION_3_4` (số → UUID, thêm cột sync), `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id` + unique index). Schema xuất ra `app/schemas/.../6.json` (`exportSchema = true`).
+- Đã bỏ `fallbackToDestructiveMigration` (2026-11-21): thiếu/lỗi migration thì app báo lỗi, không xóa dữ liệu. Mọi đổi schema sau này bắt buộc có migration và test.
 - Migration test: có (`app/src/test/java/com/example/data/Migration3To4Test.kt`, `SoftDeleteAndRepositoryTest.kt`).
 
 ### 2.4 Bảng/cột chưa dùng

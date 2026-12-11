@@ -15,12 +15,12 @@ App Android native "My Schedule": quản lý lịch (việc cần làm, lịch n
 ```
 app/src/main/java/com/example/
   MainActivity.kt, MyApplication.kt   Application: tạo DB/Repository, kênh thông báo, seed mẫu, đặt lại chuông + widget
-  data/            AppDatabase (v5, migrations), EventRepository (ghi tập trung), DashboardRepository,
+  data/            AppDatabase (v6, migrations), EventRepository (ghi tập trung), DashboardRepository,
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
   models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*
   network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
-  util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver,
+  util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
                    DateUtils, LunarCalendarHelper, ThemeHelper, WeatherHelper
   viewmodel/       ScheduleViewModel, AIChatViewModel, AIWeeklyReviewViewModel, DashboardViewModel
@@ -49,7 +49,7 @@ app/schemas/       Room schema export (4.json, 5.json)     app/src/test/  unit t
 Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget. AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
 
 ## 7. Database
-Room `schedule_database` v5. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`) trong `AppDatabase.kt`; `fallbackToDestructiveMigration(true)`. Bảng và cột: `docs/architecture.md` Phần 2. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts.
+Room `schedule_database` v6. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts.
 
 ## 8. Xác thực và phân quyền
 Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATIONS (xin ở `MainScreen`, `SettingsScreen`), báo thức chính xác, USE_FULL_SCREEN_INTENT (Android 14+ có thể cần cấp trong Cài đặt).
@@ -57,7 +57,7 @@ Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATION
 ## 9. Flow nghiệp vụ
 1. Thêm sự kiện: AddEvent → Repository.insertEvent → chuông + widget.
 2. Hoàn thành: toggle → `event_completions` theo ngày.
-3. AI lên lịch: dán → AI → thẻ chọn → "AI thêm vào lịch trình" → Repository.
+3. AI lên lịch: dán → AI → `AiProposalChecker` (đối chiếu mã xóa, gắn cảnh báo trùng/đụng giờ) → thẻ chọn/thẻ xác nhận xóa → người dùng bấm → Repository.
 4. AI xóa: `delete_json` → thẻ xác nhận → `deleteEvents` (xóa mềm).
 5. Failover: lỗi key → xoay key → đổi model → đổi nhà cung cấp → `parsePastedSchedule` cục bộ.
 6. Nhắc việc: AlarmManager → `NotificationReceiver` → thông báo/chuông. Sự kiện `is_important`: → kênh `schedule_event_channel_important` + full-screen intent → `ImportantEventActivity` (đã Đã xem / Hoàn thành / Mở app).
@@ -74,7 +74,7 @@ Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` nạp lịch mẫ
 1. Hai thư mục ViewModel: `viewmodel/` và `viewmodels/`.
 2. Tên cột lệch: `boards` camelCase, bảng khác snake_case.
 3. File UI rất lớn: `CalendarScreen.kt` 2891, `AIStudyPlannerScreen.kt` 2341, `SettingsScreen.kt` 1710, `AIScreen.kt` 1609 dòng (rule dự án: <200 dòng).
-4. `fallbackToDestructiveMigration(true)` có thể xóa sạch dữ liệu.
+4. (đã xử lý 2026-11-21) không còn `fallbackToDestructiveMigration`; migration lỗi sẽ làm app báo lỗi.
 5. Không thấy `BOOT_COMPLETED` receiver trong `AndroidManifest.xml`; chuông chỉ đặt lại khi mở app (`MyApplication.onCreate`). Chưa kiểm chứng trên máy.
 6. `isOverloadOrRateLimit` coi 400/401/403 là lỗi cần chuyển/xoay.
 
