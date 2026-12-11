@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
+import com.example.data.AiChatHistoryRepository
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
 import com.example.sync.DataStoreSyncStateStore
@@ -29,6 +30,7 @@ class MyApplication : Application() {
             SyncScheduler.requestSync(this, SyncScheduler.AFTER_WRITE_DELAY_SECONDS)
         })
     }
+    val aiChatHistory by lazy { AiChatHistoryRepository(database) }
     val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
     val syncState by lazy { DataStoreSyncStateStore(this) }
     val syncEngine by lazy {

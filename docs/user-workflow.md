@@ -36,6 +36,11 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 - Ngoại lệ: câu mơ hồ → AI phải hỏi lại. **Chưa test thực tế trên máy** (kịch bản: `docs/testing-acceptance.md` mục 5-9).
 - Tiện ích: nút copy dưới mỗi tin nhắn trong chat, cả của người dùng lẫn AI (`ui/screens/AIScreen.kt`).
 
+## Luồng 5b. Lịch sử chat AI
+- Mở tab Trợ lý AI: mở lại cuộc chat gần nhất. Nút lịch sử (góc trên) mở danh sách cuộc chat: mở lại, xoá (có hỏi lại), "Cuộc chat mới". Đang chờ AI trả lời thì không đổi cuộc chat được.
+- Lưu trong Room trên máy, không đồng bộ. Chỉ lưu chữ: mở lại cuộc chat cũ thì thẻ thêm/xoá lịch không còn bấm được. Tin báo lỗi và câu dự phòng khi AI lỗi không lưu.
+- Gửi kèm cho model: các tin gần nhất trong khoảng 8 000 ký tự (`viewmodel/ChatContextWindow.kt`); tin cũ hơn AI không thấy.
+
 ## Luồng 6. Hỏi đáp về lịch
 - Bắt đầu: hỏi ở tab Trợ lý AI ("tuần này còn việc gì chưa xong?").
 - Kết quả: `AIScheduleContextHelper` đưa dữ liệu Room vào prompt; `answerDirectLocally` trả lời trực tiếp từ dữ liệu cục bộ, dùng được khi mất mạng.

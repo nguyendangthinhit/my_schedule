@@ -15,7 +15,7 @@ App Android native "My Schedule": quản lý lịch (việc cần làm, lịch n
 ```
 app/src/main/java/com/example/
   MainActivity.kt, MyApplication.kt   Application: tạo DB/Repository, kênh thông báo, seed mẫu, đặt lại chuông + widget
-  data/            AppDatabase (v7, migrations), EventRepository (ghi tập trung), DashboardRepository,
+  data/            AppDatabase (v8, migrations), AiChatHistoryRepository (lịch sử chat AI), EventRepository (ghi tập trung), DashboardRepository,
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
   models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*
@@ -50,7 +50,7 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget; `EventRepository.onLocalWrite` hẹn đồng bộ sau 5 giây. Đồng bộ: `SyncWorker` → `SyncEngine` đẩy dòng dirty rồi kéo theo con trỏ (boards → events → reminders → event_completions); có thay đổi thì đặt lại chuông + widget. Chưa có token thì bỏ qua (offline như cũ). AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
 
 ## 7. Database
-Room `schedule_database` v7. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`), AutoMigration 6→7 (`events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`; Room dựng lại bảng vì minSdk 28 chưa có RENAME COLUMN) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts.
+Room `schedule_database` v8. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`), AutoMigration 6→7 (`events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`; Room dựng lại bảng vì minSdk 28 chưa có RENAME COLUMN) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. AutoMigration 7→8 thêm `ai_conversations`, `ai_chat_messages`. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts; chỉ cục bộ: sync_rejections, ai_conversations, ai_chat_messages.
 
 ## 8. Xác thực và phân quyền
 Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATIONS (xin ở `MainScreen`, `SettingsScreen`), báo thức chính xác, USE_FULL_SCREEN_INTENT (Android 14+ có thể cần cấp trong Cài đặt).

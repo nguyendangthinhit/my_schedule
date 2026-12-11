@@ -24,7 +24,7 @@ Ngày rà soát code: 2026-11-20. Code là source of truth. Mục "chưa có th�
 | SDK | minSdk 28, targetSdk 36 (`app/build.gradle.kts`) |
 | Package | `com.aistudio.myschedule.xcvtq` |
 | Kiến trúc | MVVM + Repository (`viewmodel/`, `data/EventRepository.kt`) |
-| Lưu trữ | Room, DB `schedule_database`, version 7 (`AppDatabase.kt`) |
+| Lưu trữ | Room, DB `schedule_database`, version 8 (`AppDatabase.kt`) |
 | Mạng | Retrofit: Gemini, Groq, Open-Meteo, Nager.Date |
 | Chuông báo | AlarmManager + NotificationManager (`util/NotificationHelper.kt`, `NotificationReceiver.kt`; `BootReceiver.kt` đặt lại chuông sau khởi động lại máy/cập nhật app); sự kiện quan trọng: kênh riêng + full-screen intent + `ImportantEventActivity` |
 
@@ -50,7 +50,7 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v7)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v8)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
@@ -88,6 +88,8 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 | `reminders` | `id`, `event_id`, `remind_before_minutes`, `is_triggered`, `notification_id`, + 3 cột sync | Có |
 | `event_completions` | `id`, `event_id`, `occurrence_date`, `is_completed`, `completed_at`, + 3 cột sync | Có |
 | `sync_rejections` | `table_name`, `row_id`, `updated_at`, `error` (v7; dòng bị agent lịch từ chối, không gửi lại tới khi sửa) | Không (cục bộ) |
+| `ai_conversations` | `id` (UUID), `title` (câu hỏi đầu, tối đa 60 ký tự), `created_at`, `updated_at` (v8) | Không (cục bộ) |
+| `ai_chat_messages` | `id`, `conversation_id` (FK, xoá theo cuộc chat), `role` (`user`/`model`), `text`, `created_at` (v8; chỉ chữ, không lưu thẻ đề xuất) | Không (cục bộ) |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
 | `weather_forecasts` | `date` (khóa), `tempAvg/Min/Max`, `weatherEmoji`, `conditionDescription`, `updatedAt` | Không |
 

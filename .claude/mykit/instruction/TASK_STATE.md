@@ -1,8 +1,13 @@
 # TASK_STATE
 
 ## Current task
+**10. Lịch sử chat AI (nhiều cuộc chat)** — xong 2026-12-12, user test tay trên Samsung đạt (ca 17). User chọn: nhiều cuộc chat, gửi tin gần nhất theo giới hạn ký tự, chỉ lưu chữ.
+- `data/entities/AiChatEntities.kt`, `data/dao/AiChatDao.kt`, `data/AiChatHistoryRepository.kt`, Room v8 (AutoMigration 7→8), `viewmodel/ChatContextWindow.kt` (8 000 ký tự thay mốc 10 tin), `ui/components/AiConversationListSheet.kt`; `AIChatViewModel` (mở lại cuộc gần nhất, mở/xoá/tạo mới, lưu tin hỏi + câu trả lời), nút lịch sử thay nút "Làm mới hội thoại" trong `AIScreen`.
+- Kiểm chứng: 82 test qua (thêm `Migration7To8Test`, `AiChatHistoryRepositoryTest`, `ChatContextWindowTest`); cài Samsung, migration v7→v8 trên dữ liệu thật giữ đủ (số liệu ở `docs/testing-acceptance.md` ca 16; DB trước khi cài sao lưu ở scratchpad phiên).
+- Sửa sau review (`plans/reports/code-reviewer-261212-ai-chat-history.md`): chỉ lưu câu trả lời thật của AI (câu dự phòng khi AI lỗi có kèm lỗi không lưu, câu rỗng không lưu); thứ tự tin theo `rowid` (không phụ thuộc đồng hồ máy); mở cuộc chat không ghi đè khi người dùng vừa gửi tin; `as?` khi lấy `MyApplication`. Bỏ qua (thấp): ViewModel bị huỷ giữa lúc AI trả lời thì cuộc chat kết thúc bằng câu hỏi chưa có trả lời; xoá cuộc chat đúng lúc câu trả lời vừa lưu có thể tạo lại cuộc chat chỉ có câu trả lời. 82 test qua, cài lại Samsung.
+
 **9. Dọn rủi ro bảo mật nhỏ** — xong 2026-12-11 (user "làm luôn"). Log HTTP: Gemini NONE, Groq/ngày lễ BASIC; bỏ log tiền tố key; gỡ Firebase + plugin `google.services`; ngừng nạp lịch mẫu (bỏ `seedSampleDataIfNeeded`, `markEventsLocalOnly`, `SampleDataSeederTest`; giữ `getSampleEvents` cho migration 6→7). 74 test qua, `assembleDebug` qua, cài Samsung mở app không crash. Gỡ Firebase làm Gradle cần tải `concurrent-futures 1.1.0` (đã tải, build offline chạy lại được).
-- Chưa kiểm chứng tay: chat AI Gemini/Groq sau khi đổi log.
+- User xác nhận 2026-12-11: chat Gemini và Groq chạy bình thường sau khi đổi log.
 
 **8. Cả app theo giờ Việt Nam + thời tiết theo vị trí máy** — code xong 2026-12-11 (user yêu cầu). `DateUtils.applyVietnamTimeZone` gọi ở `MyApplication` + khi đổi múi giờ; `util/WeatherLocationResolver.kt` (vị trí máy → lần trước → Đà Nẵng); `MainActivity` xin quyền vị trí rồi làm mới thời tiết; bỏ `WeatherHelper.getLastKnownCoordinates`. Test `VietnamTimeZoneTest`, `WeatherLocationResolverTest`; 75 test qua; đã cài Samsung, màn xin quyền vị trí hiện khi mở app.
 - User xác nhận trên Samsung 2026-12-11: cấp quyền vị trí, thời tiết ra Đà Nẵng.

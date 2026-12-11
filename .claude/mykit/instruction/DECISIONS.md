@@ -85,3 +85,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 ## 2026-12-11 — Ngừng nạp lịch mẫu, gỡ Firebase, giảm log
 - **Quyết định (user "làm luôn"):** cài đặt mới không nạp lịch mẫu tháng 8/2026 (có nội dung cá nhân, lẫn vào dữ liệu thật); không tự xoá lịch mẫu đã nạp trên máy cũ. Gỡ Firebase (không có code dùng). Gemini không log HTTP vì key nằm trong URL; Groq/ngày lễ log BASIC; không log bất kỳ phần nào của key.
 
+## 2026-12-11 — Lưu lịch sử chat AI, nhiều cuộc chat
+- **Bối cảnh:** chat AI chỉ giữ trong RAM (mất khi tắt app) và chỉ gửi kèm 10 tin gần nhất.
+- **Quyết định (user chọn):** nhiều cuộc chat, lưu Room (bảng `ai_conversations`, `ai_chat_messages`, v8, chỉ cục bộ, không đồng bộ lên agent lịch); gửi kèm các tin gần nhất trong 8 000 ký tự, không tóm tắt (tránh thêm lượt gọi API); chỉ lưu chữ, không khôi phục thẻ thêm/xoá lịch (tránh thao tác theo đề xuất cũ). Tin báo lỗi không lưu. Không đổi cuộc chat khi AI đang trả lời.
+- **Hệ quả:** nội dung chat (có thể chứa thông tin cá nhân) nằm trong DB của app; xoá cuộc chat là xoá hẳn.
+

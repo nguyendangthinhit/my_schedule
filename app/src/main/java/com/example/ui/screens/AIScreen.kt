@@ -39,7 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.MyApplication
 import com.example.models.EventCategory
+import com.example.ui.components.AiConversationListSheet
 import com.example.models.ai.AISuggestedScheduleItem
 import com.example.viewmodel.AIChatViewModel
 import com.example.viewmodel.AIChatViewModelFactory
@@ -55,7 +57,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun AIScreen(
     scheduleViewModel: ScheduleViewModel? = null,
-    aiViewModel: AIChatViewModel = viewModel(factory = AIChatViewModelFactory())
+    aiViewModel: AIChatViewModel = viewModel(
+        factory = AIChatViewModelFactory((LocalContext.current.applicationContext as? MyApplication)?.aiChatHistory)
+    )
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -67,6 +71,21 @@ fun AIScreen(
     val customApiKey by aiViewModel.customApiKey.collectAsStateWithLifecycle()
     val activeProvider by aiViewModel.activeProvider.collectAsStateWithLifecycle()
     val activeModel by aiViewModel.activeModel.collectAsStateWithLifecycle()
+    val conversations by aiViewModel.conversations.collectAsStateWithLifecycle()
+    val conversationId by aiViewModel.conversationId.collectAsStateWithLifecycle()
+    var showConversationList by remember { mutableStateOf(false) }
+
+    if (showConversationList) {
+        AiConversationListSheet(
+            conversations = conversations,
+            currentId = conversationId,
+            enabled = !isLoading,
+            onNew = { aiViewModel.newConversation(); showConversationList = false },
+            onOpen = { aiViewModel.openConversation(it); showConversationList = false },
+            onDelete = { aiViewModel.deleteConversation(it) },
+            onDismiss = { showConversationList = false }
+        )
+    }
 
     LaunchedEffect(Unit) {
         aiViewModel.initConfig(context)
@@ -266,14 +285,14 @@ fun AIScreen(
                             )
                         }
 
-                        // Clear chat button
+                        // Danh sách cuộc chat đã lưu (mở lại / xoá / cuộc chat mới)
                         IconButton(
-                            onClick = { aiViewModel.clearHistory() },
-                            modifier = Modifier.testTag("btn_clear_chat")
+                            onClick = { showConversationList = true },
+                            modifier = Modifier.testTag("btn_ai_conversations")
                         ) {
                             Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = "Làm mới hội thoại",
+                                Icons.Default.History,
+                                contentDescription = "Các cuộc chat",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }

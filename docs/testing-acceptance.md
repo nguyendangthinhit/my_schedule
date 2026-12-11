@@ -4,6 +4,7 @@
 | File | Phạm vi |
 |---|---|
 | `data/Migration3To4Test.kt` | Migration Room v3→v4 |
+| `data/Migration7To8Test.kt`, `data/AiChatHistoryRepositoryTest.kt`, `viewmodel/ChatContextWindowTest.kt` | Migration v7→v8; lưu/xoá/sắp xếp cuộc chat AI; chọn tin gửi kèm theo giới hạn ký tự |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
 | `data/SoftDeleteAndRepositoryTest.kt` | Xóa mềm, Repository |
@@ -53,6 +54,8 @@
 
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
+16. Nâng app từ v7 lên v8 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (119 sự kiện, 10 danh mục, 66 nhắc, 55 hoàn thành, trước và sau như nhau; thêm `ai_conversations`, `ai_chat_messages`). Bản DB trước khi cài ở scratchpad phiên.
+17. Lịch sử chat AI: chat vài câu, vuốt tắt app, mở lại → cuộc chat còn; tạo cuộc chat mới, mở lại cuộc cũ, xoá cuộc chat; hỏi lại điều đã nói hơn 10 tin trước mà AI vẫn nhớ.
 16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services). Màn quét đứng dọc: user xác nhận trên Samsung 2026-12-11.
 17. "Đồng bộ ngay", "Kiểm tra kết nối", dòng trạng thái lần cuối, số dòng chờ đẩy / bị từ chối; đồng hồ máy lệch > 2 phút → cảnh báo đỏ.
 

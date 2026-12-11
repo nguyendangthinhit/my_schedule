@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.data.AiChatHistoryRepository
+import com.example.data.entities.AiConversationEntity
 import com.example.models.Event
 import com.example.models.ai.AISuggestedScheduleItem
 import com.example.network.GeminiApiService
@@ -21,6 +23,10 @@ import com.example.util.AiProvider
 import com.example.util.AIScheduleContextHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -56,6 +62,14 @@ enum class MessageRole {
     USER, MODEL
 }
 
+private const val ROLE_USER = "user"
+private const val ROLE_MODEL = "model"
+
+private fun greetingMessage() = ChatMessage(
+    role = MessageRole.MODEL,
+    text = "Xin chào! 👋 Tôi là trợ lý AI Lịch Trình. Tôi hỗ trợ nhiều mô hình AI siêu tốc (Groq GPT-OSS 120B, Gemini 2.5 Flash...) giúp bạn lập kế hoạch, phân bổ thời gian biểu và trực tiếp điền vào lịch! Bạn cần tôi hỗ trợ gì hôm nay?"
+)
+
 enum class DeletionStatus { PENDING, DONE, CANCELLED }
 
 /** An event the AI proposes to delete; shown to the user for confirmation first. */
@@ -75,24 +89,90 @@ data class ChatMessage(
 
 class AIChatViewModel(
     private val geminiService: GeminiApiService = GeminiApiService.create(),
-    private val groqService: GroqApiService = GroqApiService.create()
+    private val groqService: GroqApiService = GroqApiService.create(),
+    /** Lưu lịch sử chat trong Room; null (test) thì chỉ giữ trong RAM. */
+    private val history: AiChatHistoryRepository? = null
 ) : ViewModel() {
 
-    private val _messages = MutableStateFlow<List<ChatMessage>>(
-        listOf(
-            ChatMessage(
-                role = MessageRole.MODEL,
-                text = "Xin chào! 👋 Tôi là trợ lý AI Lịch Trình. Tôi hỗ trợ nhiều mô hình AI siêu tốc (Groq GPT-OSS 120B, Gemini 2.5 Flash...) giúp bạn lập kế hoạch, phân bổ thời gian biểu và trực tiếp điền vào lịch! Bạn cần tôi hỗ trợ gì hôm nay?"
-            )
-        )
-    )
+    private val _messages = MutableStateFlow(listOf(greetingMessage()))
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
+
+    /** Cuộc chat đang mở. Chỉ được ghi vào DB khi có tin nhắn đầu tiên. */
+    private val _conversationId = MutableStateFlow(UUID.randomUUID().toString())
+    val conversationId: StateFlow<String> = _conversationId.asStateFlow()
+
+    val conversations: StateFlow<List<AiConversationEntity>> =
+        (history?.conversations ?: flowOf(emptyList()))
+            .catch { e -> Log.e("AIChat", "Load conversations failed", e); emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Mở một cuộc chat đã lưu. Không đổi khi AI đang trả lời (câu trả lời phải về đúng cuộc chat). */
+    fun openConversation(id: String) {
+        if (_isLoading.value || id == _conversationId.value) return
+        viewModelScope.launch { loadConversation(id) }
+    }
+
+    private suspend fun loadConversation(id: String) {
+        val idBefore = _conversationId.value
+        val messagesBefore = _messages.value
+        val saved = try { history?.messages(id).orEmpty() } catch (e: Exception) {
+            Log.e("AIChat", "Load messages failed", e); return
+        }
+        // Trong lúc đọc DB người dùng đã gửi tin / đổi cuộc chat: giữ nguyên, không ghi đè
+        if (_isLoading.value || _conversationId.value != idBefore || _messages.value !== messagesBefore) return
+        _conversationId.value = id
+        _messages.value = listOf(greetingMessage()) + saved.map {
+            ChatMessage(
+                id = it.id,
+                role = if (it.role == ROLE_USER) MessageRole.USER else MessageRole.MODEL,
+                text = it.text,
+                timestamp = it.createdAt
+            )
+        }
+        _errorMessage.value = null
+    }
+
+    fun deleteConversation(id: String) {
+        if (_isLoading.value && id == _conversationId.value) return
+        viewModelScope.launch {
+            try { history?.deleteConversation(id) } catch (e: Exception) { Log.e("AIChat", "Delete conversation failed", e) }
+            if (id == _conversationId.value) newConversation()
+        }
+    }
+
+    private fun persist(conversationId: String, message: ChatMessage, titleSource: String) {
+        val repo = history ?: return
+        viewModelScope.launch {
+            try {
+                repo.appendMessage(
+                    conversationId = conversationId,
+                    messageId = message.id,
+                    role = if (message.role == MessageRole.USER) ROLE_USER else ROLE_MODEL,
+                    text = message.text,
+                    createdAt = message.timestamp,
+                    titleSource = titleSource
+                )
+            } catch (e: Exception) {
+                Log.e("AIChat", "Save chat message failed", e)
+            }
+        }
+    }
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    init {
+        // Mở app: mở lại cuộc chat gần nhất (nếu người dùng chưa kịp gõ gì)
+        if (history != null) {
+            viewModelScope.launch {
+                val latest = try { history.latestConversation() } catch (e: Exception) { null }
+                if (latest != null) loadConversation(latest.id)
+            }
+        }
+    }
 
     private val _activeProvider = MutableStateFlow(AiProvider.GROQ)
     val activeProvider: StateFlow<AiProvider> = _activeProvider.asStateFlow()
@@ -168,13 +248,11 @@ class AIChatViewModel(
         _errorMessage.value = null
     }
 
-    fun clearHistory() {
-        _messages.value = listOf(
-            ChatMessage(
-                role = MessageRole.MODEL,
-                text = "Đã làm mới đoạn hội thoại. Tôi sẵn sàng hỗ trợ bạn lập lịch trình và giải đáp mọi công việc!"
-            )
-        )
+    /** Bắt đầu cuộc chat mới; cuộc cũ vẫn còn trong danh sách. */
+    fun newConversation() {
+        if (_isLoading.value) return
+        _conversationId.value = UUID.randomUUID().toString()
+        _messages.value = listOf(greetingMessage())
         _errorMessage.value = null
     }
 
@@ -267,15 +345,13 @@ class AIChatViewModel(
         _messages.value = _messages.value + userMessage + loadingMessage
         _isLoading.value = true
         _errorMessage.value = null
+        val conversationId = _conversationId.value
+        persist(conversationId, userMessage, titleSource = promptText)
 
         viewModelScope.launch {
             try {
-                // Build conversation history (contents MUST start with user turn)
-                val rawHistory = _messages.value
-                    .filter { !it.isLoading && !it.isError && it.text.isNotBlank() }
-                    .takeLast(10)
-
-                val validMessages = rawHistory.dropWhile { it.role == MessageRole.MODEL }
+                // Hội thoại gửi kèm: các tin gần nhất trong giới hạn ký tự, lượt đầu là của người dùng
+                val validMessages = ChatContextWindow.select(_messages.value)
 
                 val today = LocalDate.now()
                 val todayStr = today.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
@@ -461,12 +537,15 @@ class AIChatViewModel(
                     (deletion.note?.let { "\n\n$it" } ?: "") +
                     (failoverNote ?: "")
 
-                _messages.value = _messages.value.filter { !it.isLoading } + ChatMessage(
+                val reply = ChatMessage(
                     role = MessageRole.MODEL,
                     text = finalText,
                     suggestedItems = suggestedItems,
                     pendingDeletion = deletion.candidates
                 )
+                _messages.value = _messages.value.filter { !it.isLoading } + reply
+                // Chỉ lưu câu trả lời thật của AI (chỉ phần chữ); câu dự phòng khi AI lỗi không lưu
+                if (reply.text.isNotBlank()) persist(conversationId, reply, titleSource = promptText)
             } catch (e: Exception) {
                 Log.e("AIChat", "Error calling AI API", e)
                 var errorDesc = "Lỗi kết nối AI: ${e.localizedMessage ?: "Vui lòng thử lại"}"
@@ -956,11 +1035,11 @@ class AIChatViewModel(
     }
 }
 
-class AIChatViewModelFactory : ViewModelProvider.Factory {
+class AIChatViewModelFactory(private val history: AiChatHistoryRepository? = null) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AIChatViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return AIChatViewModel() as T
+            return AIChatViewModel(history = history) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
