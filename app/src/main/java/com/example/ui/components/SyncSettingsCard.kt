@@ -60,7 +60,7 @@ fun SyncSettingsCard(viewModel: SyncSettingsViewModel = viewModel()) {
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
                 .setPrompt("Quét mã QR kết nối in trên terminal laptop")
                 .setBeepEnabled(false)
-                .setOrientationLocked(false)
+                .setOrientationLocked(true) // giữ dọc theo manifest (CaptureActivity: portrait)
         )
     }
 

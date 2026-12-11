@@ -49,6 +49,12 @@
             android:name=".util.NotificationReceiver"
             android:exported="false" />
 
+        <!-- Màn quét QR của ZXing mặc định khoá ngang (sensorLandscape): ép đứng dọc như app quét QR thông thường -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="portrait"
+            tools:replace="android:screenOrientation" />
+
         <!-- Đặt lại chuông nhắc sau khi khởi động lại máy / cập nhật app (AlarmManager bị xóa) -->
         <receiver
             android:name=".util.BootReceiver"
