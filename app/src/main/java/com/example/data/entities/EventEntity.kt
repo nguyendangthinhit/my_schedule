@@ -17,7 +17,11 @@ import java.util.UUID
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("start_date"), Index("board_id"), Index("deleted_at")]
+    indices = [
+        Index("start_date"), Index("board_id"), Index("deleted_at"),
+        // Chống tạo trùng khi agent ghi lại cùng một sự kiện nguồn ngoài (D-09); NULL không tính trùng
+        Index(value = ["source", "external_id"], unique = true)
+    ]
 )
 data class EventEntity(
     @PrimaryKey val id: String = UUID.randomUUID().toString(),
@@ -35,6 +39,10 @@ data class EventEntity(
     @ColumnInfo(name = "completed_at") val completedAt: Long? = null,
     @ColumnInfo(name = "has_reminder") val hasReminder: Boolean = false,
     @ColumnInfo(name = "is_important", defaultValue = "0") val isImportant: Boolean = false,
+    val location: String? = null,
+    @ColumnInfo(name = "reminder_note") val reminderNote: String? = null,
+    @ColumnInfo(name = "source", defaultValue = "app") val source: String = "app", // app, gmail, slack...
+    @ColumnInfo(name = "external_id") val externalId: String? = null, // mã ở nguồn ngoài
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "deleted_at") val deletedAt: Long? = null,

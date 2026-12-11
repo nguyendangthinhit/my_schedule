@@ -17,7 +17,7 @@ import com.example.data.entities.*
         HolidayEntity::class,
         WeatherForecastEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -276,6 +276,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v6: thêm cột theo đích agent con (location, reminder_note, source, external_id). */
+        val MIGRATION_5_6 = object : androidx.room.migration.Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE events ADD COLUMN location TEXT")
+                db.execSQL("ALTER TABLE events ADD COLUMN reminder_note TEXT")
+                db.execSQL("ALTER TABLE events ADD COLUMN source TEXT NOT NULL DEFAULT 'app'")
+                db.execSQL("ALTER TABLE events ADD COLUMN external_id TEXT")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_events_source_external_id ON events(source, external_id)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -283,8 +294,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "schedule_database"
                 )
-                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                .fallbackToDestructiveMigration(true)
+                // Không dùng fallbackToDestructiveMigration: migration thiếu/lỗi phải báo lỗi, không xóa dữ liệu
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .addCallback(object : Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
