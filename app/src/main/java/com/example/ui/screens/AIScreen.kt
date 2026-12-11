@@ -1539,6 +1539,17 @@ fun SuggestedScheduleItemRow(
                         )
                     }
                 }
+
+                // Cảnh báo kiểm tra (trùng, đụng giờ, AI thiếu/sai dữ liệu, lịch mẫu của app)
+                if (!item.isAdded && item.warnings.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.warnings.joinToString("\n") { "⚠ $it" },
+                        fontSize = 10.sp,
+                        color = Color(0xFFB45309),
+                        modifier = Modifier.testTag("ai_item_warning")
+                    )
+                }
             }
         }
     }

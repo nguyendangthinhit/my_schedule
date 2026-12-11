@@ -124,36 +124,6 @@ class AIChatViewModel(
         }
     }
 
-    private val deletePattern = Pattern.compile("(?:```)?\\s*delete_json\\s*(\\[[^\\]]*\\])\\s*(?:```)?", Pattern.CASE_INSENSITIVE)
-
-    /** Extracts the AI's proposed deletions (short refs E1, E2...) and maps them to real events. */
-    private fun extractDeletions(
-        rawText: String,
-        refMap: Map<String, String>,
-        allEvents: List<Event>
-    ): Pair<String, List<DeletionCandidate>> {
-        val m = deletePattern.matcher(rawText)
-        if (!m.find()) return rawText to emptyList()
-        val refs = try {
-            val arr = JSONArray(m.group(1))
-            (0 until arr.length()).map { arr.optString(it).trim().uppercase() }
-        } catch (_: Exception) {
-            emptyList()
-        }
-        val byId = allEvents.associateBy { it.id }
-        val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
-        val dateFmt = DateTimeFormatter.ofPattern("dd/MM")
-        val candidates = refs.distinct().mapNotNull { ref ->
-            val ev = refMap[ref]?.let { byId[it] } ?: return@mapNotNull null
-            DeletionCandidate(
-                eventId = ev.id,
-                title = ev.title,
-                whenText = "${ev.startTime.format(dateFmt)} ${ev.startTime.format(timeFmt)}-${ev.endTime.format(timeFmt)}"
-            )
-        }
-        return m.replaceAll("").trim() to candidates
-    }
-
     fun initConfig(context: android.content.Context) {
         val provider = AiConfigHelper.getSelectedProvider(context)
         val model = AiConfigHelper.getSelectedModel(context)
@@ -479,17 +449,23 @@ class AIChatViewModel(
                 if (!succeeded) throw firstError ?: IllegalStateException("Không có model AI nào khả dụng.")
 
                 // Parse structured schedule items if present
-                val (textWithoutDelete, deletions) = extractDeletions(rawReplyText, refMap, allEvents)
-                val (cleanText, suggestedItems) = parseAiResponse(
-                    textWithoutDelete, promptText, allowFallback = deletions.isEmpty()
+                val deletion = AiProposalChecker.extractDeletions(rawReplyText, refMap, allEvents)
+                val (cleanText, parsedItems) = parseAiResponse(
+                    deletion.text, promptText, allowFallback = !deletion.hadBlock
                 )
-                val finalText = if (failoverNote != null) cleanText + failoverNote else cleanText
+                // Mục "thêm" đi kèm "xóa" (sửa/dời): lịch sắp xóa không tính là trùng/đụng giờ
+                val suggestedItems = AiProposalChecker.annotate(
+                    parsedItems, allEvents, deletion.candidates.map { it.eventId }.toSet()
+                )
+                val finalText = cleanText +
+                    (deletion.note?.let { "\n\n$it" } ?: "") +
+                    (failoverNote ?: "")
 
                 _messages.value = _messages.value.filter { !it.isLoading } + ChatMessage(
                     role = MessageRole.MODEL,
                     text = finalText,
                     suggestedItems = suggestedItems,
-                    pendingDeletion = deletions
+                    pendingDeletion = deletion.candidates
                 )
             } catch (e: Exception) {
                 Log.e("AIChat", "Error calling AI API", e)
@@ -541,7 +517,7 @@ class AIChatViewModel(
 
                 // If the user pasted an explicit schedule ("Thứ 2 (02/11) - Môn — 09:15–11:15"), read it
                 // locally so it still works while the AI is down.
-                val pastedItems = parsePastedSchedule(promptText)
+                val pastedItems = AiProposalChecker.annotate(parsePastedSchedule(promptText), allEvents)
                 if (pastedItems.isNotEmpty()) {
                     _messages.value = _messages.value.filter { !it.isLoading } + ChatMessage(
                         role = MessageRole.MODEL,
@@ -553,14 +529,20 @@ class AIChatViewModel(
                 }
 
                 // If error occurs on a schedule planning prompt, provide smart local suggestions so user can still test adding
-                val fallbackItems = generateFallbackSchedule(promptText)
+                // Lịch mẫu do app tự tạo (không phải AI đề xuất): gắn nhãn và KHÔNG tick sẵn
+                val fallbackItems = AiProposalChecker.annotate(
+                    generateFallbackSchedule(promptText).map {
+                        it.copy(isSelected = false, warnings = it.warnings + "Lịch mẫu do app tạo sẵn khi AI lỗi, không phải AI đề xuất")
+                    },
+                    allEvents
+                )
                 val isPlanningPrompt = promptText.contains("phân bổ", ignoreCase = true) ||
                         promptText.contains("lịch", ignoreCase = true) ||
                         promptText.contains("kế hoạch", ignoreCase = true) ||
                         promptText.contains("thời gian", ignoreCase = true)
 
                 if (isPlanningPrompt && fallbackItems.isNotEmpty()) {
-                    val helpfulText = "Tôi đã tạo sẵn khung lịch trình gợi ý phân bổ thời gian tối ưu cho bạn bên dưới. Bạn có thể tích chọn và nhấn 'AI thêm vào lịch trình' để lưu ngay!"
+                    val helpfulText = "AI đang không phản hồi được, nên bên dưới chỉ là khung lịch MẪU do app tạo sẵn (không phải AI đề xuất, chưa tích chọn). Nếu muốn dùng, bạn tự tích những mục phù hợp rồi nhấn 'AI thêm vào lịch trình'."
                     _messages.value = _messages.value.filter { !it.isLoading } + ChatMessage(
                         role = MessageRole.MODEL,
                         text = "$helpfulText\n\n*(Lưu ý: $errorDesc)*",
@@ -580,7 +562,7 @@ class AIChatViewModel(
         }
     }
 
-    private fun parseAiResponse(
+    internal fun parseAiResponse(
         rawText: String,
         userPrompt: String,
         allowFallback: Boolean = true
@@ -638,44 +620,31 @@ class AIChatViewModel(
 
                 for (i in 0 until jsonArr.length()) {
                     val obj = jsonArr.optJSONObject(i) ?: continue
-                    val title = obj.optString("title", "Công việc ${i + 1}")
-                    val dateStr = obj.optString("date", defaultDate.toString()).trim()
-                    val parsedDate = try {
-                        LocalDate.parse(dateStr)
-                    } catch (e: Exception) {
-                        try {
-                            val currentYear = LocalDate.now().year
-                            if (dateStr.contains("/")) {
-                                val parts = dateStr.split("/")
-                                if (parts.size == 2) {
-                                    val day = parts[0].filter { it.isDigit() }.toInt()
-                                    val month = parts[1].filter { it.isDigit() }.toInt()
-                                    LocalDate.of(currentYear, month, day)
-                                } else if (parts.size == 3) {
-                                    val day = parts[0].filter { it.isDigit() }.toInt()
-                                    val month = parts[1].filter { it.isDigit() }.toInt()
-                                    val year = parts[2].filter { it.isDigit() }.toInt().let { if (it < 100) 2000 + it else it }
-                                    LocalDate.of(year, month, day)
-                                } else defaultDate
-                            } else if (dateStr.contains("-")) {
-                                val parts = dateStr.split("-")
-                                if (parts.size == 3) {
-                                    if (parts[0].length == 4) {
-                                        LocalDate.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-                                    } else {
-                                        LocalDate.of(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
-                                    }
-                                } else defaultDate
-                            } else defaultDate
-                        } catch (_: Exception) {
-                            defaultDate
-                        }
+                    val warnings = mutableListOf<String>()
+                    val rawTitle = obj.optString("title", "").trim()
+                    val title = rawTitle.ifBlank {
+                        warnings.add("AI không ghi tên, tạm đặt \"Công việc ${i + 1}\"")
+                        "Công việc ${i + 1}"
                     }
 
-                    val startTimeStr = obj.optString("startTime", "08:00")
-                    val endTimeStr = obj.optString("endTime", "09:00")
-                    val parsedStartTime = parseTime(startTimeStr, LocalTime.of((8 + i * 2) % 24, 0))
-                    val parsedEndTime = parseTime(endTimeStr, parsedStartTime.plusMinutes(60))
+                    val dateStr = obj.optString("date", "").trim()
+                    val parsedDate = parseDateOrNull(dateStr) ?: defaultDate.also {
+                        warnings.add(
+                            if (dateStr.isBlank()) "AI không ghi ngày, tạm dùng ${it.format(DateTimeFormatter.ofPattern("dd/MM"))}"
+                            else "Không đọc được ngày \"$dateStr\", tạm dùng ${it.format(DateTimeFormatter.ofPattern("dd/MM"))}"
+                        )
+                    }
+
+                    val startFallback = LocalTime.of((8 + i * 2) % 24, 0)
+                    val parsedStartTime = parseTimeOrNull(obj.optString("startTime", "")) ?: startFallback.also {
+                        warnings.add("Không đọc được giờ bắt đầu, tạm dùng ${it.format(DateTimeFormatter.ofPattern("HH:mm"))}")
+                    }
+                    val parsedEndTime = parseTimeOrNull(obj.optString("endTime", "")) ?: parsedStartTime.plusMinutes(60).also {
+                        warnings.add("Không đọc được giờ kết thúc, tạm dùng ${it.format(DateTimeFormatter.ofPattern("HH:mm"))}")
+                    }
+                    if (!parsedEndTime.isAfter(parsedStartTime)) {
+                        warnings.add("Giờ kết thúc không sau giờ bắt đầu, sẽ lưu thành 1 giờ")
+                    }
 
                     val category = obj.optString("category", "STUDY")
                     val reminderNote = obj.optString("reminderNote", "Gợi ý bởi My Schedule AI")
@@ -691,7 +660,8 @@ class AIChatViewModel(
                             reminderNote = reminderNote,
                             isImportant = important,
                             isSelected = true,
-                            isAdded = false
+                            isAdded = false,
+                            warnings = warnings
                         )
                     )
                 }
@@ -712,12 +682,9 @@ class AIChatViewModel(
                     userPrompt.contains("list", ignoreCase = true)
 
             if (isPlanningPrompt) {
-                val extracted = extractTimesFromText(rawText, userPrompt)
-                if (extracted.isNotEmpty()) {
-                    suggestedList.addAll(extracted)
-                } else {
-                    suggestedList.addAll(generateFallbackSchedule(userPrompt))
-                }
+                // Chỉ trích từ chính câu trả lời của AI; không tự bịa lịch mẫu khi AI đã trả lời
+                // (lịch mẫu chỉ dùng khi AI lỗi, xem nhánh catch của sendMessage).
+                suggestedList.addAll(extractTimesFromText(rawText, userPrompt))
             }
         }
 
@@ -743,18 +710,50 @@ class AIChatViewModel(
         return Pair(finalText, suggestedList)
     }
 
-    private fun parseTime(timeStr: String, defaultTime: LocalTime): LocalTime {
+    /** Đọc "HH:mm"; null nếu không đọc được (để caller biết mà cảnh báo thay vì im lặng dùng mặc định). */
+    private fun parseTimeOrNull(timeStr: String): LocalTime? {
         return try {
             val parts = timeStr.trim().split(":")
             if (parts.size >= 2) {
                 val hour = parts[0].filter { it.isDigit() }.toInt()
                 val minute = parts[1].filter { it.isDigit() }.toInt()
                 LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
-            } else {
-                defaultTime
-            }
+            } else null
         } catch (e: Exception) {
-            defaultTime
+            null
+        }
+    }
+
+    private fun parseTime(timeStr: String, defaultTime: LocalTime): LocalTime =
+        parseTimeOrNull(timeStr) ?: defaultTime
+
+    /** Đọc ngày dạng yyyy-MM-dd, dd/MM, dd/MM/yyyy, dd-MM-yyyy; null nếu không đọc được hoặc không hợp lệ. */
+    private fun parseDateOrNull(dateStr: String): LocalDate? {
+        if (dateStr.isBlank()) return null
+        return try {
+            LocalDate.parse(dateStr)
+        } catch (e: Exception) {
+            try {
+                val currentYear = LocalDate.now().year
+                if (dateStr.contains("/")) {
+                    val parts = dateStr.split("/")
+                    val day = parts[0].filter { it.isDigit() }.toInt()
+                    val month = parts[1].filter { it.isDigit() }.toInt()
+                    when (parts.size) {
+                        2 -> LocalDate.of(currentYear, month, day)
+                        3 -> LocalDate.of(parts[2].filter { it.isDigit() }.toInt().let { if (it < 100) 2000 + it else it }, month, day)
+                        else -> null
+                    }
+                } else if (dateStr.contains("-")) {
+                    val parts = dateStr.split("-")
+                    if (parts.size == 3) {
+                        if (parts[0].length == 4) LocalDate.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
+                        else LocalDate.of(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
+                    } else null
+                } else null
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
@@ -791,7 +790,8 @@ class AIChatViewModel(
                             categoryType = category,
                             reminderNote = "Đề xuất bởi AI",
                             isSelected = true,
-                            isAdded = false
+                            isAdded = false,
+                            warnings = listOf("AI không ghi ngày, tạm dùng ${defaultDate.format(DateTimeFormatter.ofPattern("dd/MM"))}")
                         )
                     )
                 }

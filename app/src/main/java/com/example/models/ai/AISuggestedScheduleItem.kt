@@ -17,7 +17,9 @@ data class AISuggestedScheduleItem(
     val reminderNote: String = "",
     val isImportant: Boolean = false,
     val isSelected: Boolean = true,
-    val isAdded: Boolean = false
+    val isAdded: Boolean = false,
+    /** Cảnh báo cho người dùng: dữ liệu AI thiếu/sai phải đoán, trùng hoặc đụng lịch có sẵn, lịch mẫu của app. */
+    val warnings: List<String> = emptyList()
 ) {
     fun toEvent(availableCategories: List<EventCategory>): Event {
         val matchedCategory = when (categoryType.uppercase()) {
