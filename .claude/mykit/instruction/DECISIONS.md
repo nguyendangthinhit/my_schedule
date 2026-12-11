@@ -69,3 +69,5 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
   - Token lưu bằng khoá AES-GCM trong Android Keystore, không thêm thư viện.
 - **Hệ quả:** cần repo chính chốt tên trường `/status`, quy ước `has_reminder`, múi giờ. Màn quét QR làm ở task sau.
 - **Bổ sung sau review (2026-12-11):** bỏ việc `ScheduleViewModel` tự tạo lại danh mục mặc định (chỉ `AppDatabase` tạo). Bản nâng từ v6: danh mục mặc định chưa bị sửa và lịch mẫu còn nguyên được đặt về không-đẩy trong migration 6→7; danh mục mặc định đã sửa vẫn được đẩy lên.
+- **User chốt (2026-12-11):** `/sync/v1/status` trả giờ server ở trường `server_time` (epoch ms). Cần cập nhật doc 14 mục 3.3 ở repo chính.
+- **User chốt (2026-12-11):** (a) sự kiện mới kéo về chưa hoàn thành mặc định bật chuông (`has_reminder` không đồng bộ; chấp nhận lệch khi dùng nhiều máy/cài lại). (b) Múi giờ: mọi `date`/`start_time`/`end_time` là giờ Việt Nam (Asia/Ho_Chi_Minh); agent chính đổi giờ nguồn ngoài (ví dụ giờ Pháp) sang giờ VN trước khi ghi; app giữ nguyên cách lưu. (c) Giữ riêng `description` (mô tả) và `reminder_note` (câu hiện trên chuông). Cả ba cần ghi vào doc 13/14 ở repo chính `D:\py\git\Agent`.

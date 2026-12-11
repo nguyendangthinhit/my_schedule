@@ -42,7 +42,7 @@ data class SyncPullResponse(
     @Json(name = "has_more") val hasMore: Boolean = false
 )
 
-/** Doc 14 mục 3.3 chỉ nói "trả giờ server"; tên trường `server_time` (epoch ms) là giả định, chờ doc chốt. */
+/** Doc 14 mục 3.3: giờ server ở trường `server_time` (epoch ms), user chốt 2026-12-11. */
 @JsonClass(generateAdapter = true)
 data class SyncStatusResponse(@Json(name = "server_time") val serverTime: Long? = null)
 

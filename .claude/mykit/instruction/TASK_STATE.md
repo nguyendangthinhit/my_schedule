@@ -39,7 +39,7 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 | Chuông sau khi khởi động lại máy | Thêm receiver `BOOT_COMPLETED` (ISSUES.md) | Ảnh hưởng sự kiện quan trọng; gợi ý làm kế tiếp |
 | Rủi ro bảo mật nhỏ | Tắt log BODY Groq, bỏ log 4 ký tự key, gỡ Firebase không dùng, chặn `SampleDataSeeder` vào dữ liệu thật | Độc lập, từng việc nhỏ |
 | Màn kết nối đồng bộ | Quét QR (url+token), "Đồng bộ ngay", trạng thái, số dòng chờ/lỗi, cảnh báo lệch giờ 2 phút (doc 14 mục 4.4, 7, 8.1) | Cần chọn thư viện quét QR không phụ thuộc Google Play Services (máy Redmi ROM nội địa) |
-| Còn mở với repo chính | Múi giờ; `reminder_note` vs `description`; tên trường giờ server của `/status`; `has_reminder` cho sự kiện agent tạo | Ghi ở DECISIONS 2026-12-11 |
+| Báo repo chính cập nhật doc 13/14 | Đã chốt 2026-12-11: `server_time`, giờ VN, giữ riêng `description`/`reminder_note`, sự kiện kéo về mặc định bật chuông | DECISIONS 2026-12-11; app không sửa doc gốc |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 
 ## Source of truth
