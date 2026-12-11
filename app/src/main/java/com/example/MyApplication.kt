@@ -7,6 +7,7 @@ import com.example.data.SampleDataSeeder
 import com.example.sync.DataStoreSyncStateStore
 import com.example.sync.KeystoreSyncCredentialsStore
 import com.example.sync.SyncApi
+import com.example.sync.SyncConnection
 import com.example.sync.SyncEngine
 import com.example.sync.SyncScheduler
 import com.example.util.NotificationHelper
@@ -23,14 +24,18 @@ class MyApplication : Application() {
         })
     }
     val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
+    val syncState by lazy { DataStoreSyncStateStore(this) }
     val syncEngine by lazy {
         SyncEngine(
             db = database,
             credentials = syncCredentials,
-            state = DataStoreSyncStateStore(this),
+            state = syncState,
             apiFactory = { SyncApi.create(it) },
             onDataChanged = { NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this, repository) }
         )
+    }
+    val syncConnection by lazy {
+        SyncConnection(syncEngine, syncCredentials, syncState, apiFactory = { SyncApi.create(it) })
     }
 
     override fun onCreate() {

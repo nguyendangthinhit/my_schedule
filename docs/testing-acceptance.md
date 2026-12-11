@@ -51,6 +51,11 @@
 13. **Sự kiện quan trọng** (user test tay đạt 2026-11-21): tạo sự kiện bật "Quan trọng", nhắc sau 1-2 phút. (a) Khóa máy: màn hình bật sáng `ImportantEventActivity`, có âm và rung. (b) Đang dùng máy: banner nổi. (c) Tắt chuông trong Cài đặt: vẫn kêu. (d) Tắt thông báo tổng: không hiện. (e) "Hoàn thành" đánh dấu xong và hủy chuông; "Đã xem" chỉ đóng. (f) Android 14+ chưa cấp quyền toàn màn hình: app mở màn Cài đặt, sau khi cấp thì hoạt động. (g) Sự kiện thường không bị ảnh hưởng.
 14. Chế độ sáng/tối; bật/tắt lịch âm, thời tiết (từ chối quyền vị trí thì app không crash).
 
+**Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
+15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
+16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services).
+17. "Đồng bộ ngay", "Kiểm tra kết nối", dòng trạng thái lần cuối, số dòng chờ đẩy / bị từ chối; đồng hồ máy lệch > 2 phút → cảnh báo đỏ.
+
 ## 5. Môi trường và dữ liệu test
 - Emulator `emulator-5554`, thiết bị thật qua adb (cách chuẩn bị và lệnh: `docs/deployment.md` mục 2).
 - Dữ liệu: `data/SampleDataSeeder.kt`, danh sách 35 buổi thật trong `ParsePastedScheduleTest`.

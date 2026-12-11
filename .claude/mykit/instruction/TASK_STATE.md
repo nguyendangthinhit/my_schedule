@@ -1,6 +1,11 @@
 # TASK_STATE
 
 ## Current task
+**6. Màn kết nối đồng bộ (quét QR, doc 14 mục 8.1)** — code xong, 70 unit test qua, cài lên Samsung chạy được (2026-12-11). User chọn "làm QR như doc".
+- `sync/SyncQrPayload.kt` (đọc QR `{url, token}`, chỉ HTTPS), `sync/SyncConnection.kt` (thử `/status` bằng token mới, chỉ lưu khi được chấp nhận, đo lệch giờ, đồng bộ lần đầu), `viewmodel/SyncSettingsViewModel.kt`, `ui/components/SyncSettingsCard.kt` (thêm 1 mục vào `SettingsScreen`). Thư viện `zxing-android-embedded` 4.3.0 (quét trên máy, không cần Google Play Services; tự xin quyền camera).
+- Kiểm chứng: migration v6→v7 trên dữ liệu thật của Samsung giữ đủ (số liệu ở `docs/testing-acceptance.md` ca 15); DB trước khi cài đã sao lưu ra laptop (scratchpad phiên 2026-12-11).
+- Chưa kiểm chứng: giao diện mục đồng bộ và quét QR trên máy (chưa có agent lịch để tạo QR thật); hành vi trên Redmi.
+
 **5. Seeder theo doc 14 mục 6 + Room v7 + code đồng bộ với agent lịch** — code xong, review xong, 64 unit test qua (2026-12-11). User duyệt "làm việc số 2, làm luôn việc số 3". Plan: `plans/261211-1516-room-v7-and-calendar-sync/plan.md`.
 - Seeder: 10 danh mục mặc định `updated_at=0`, `dirty=0`; lịch mẫu chỉ cục bộ; bỏ vòng tự xoá sự kiện trùng.
 - Room v7 (AutoMigration 6→7): `events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`. Test chạy migration trên file DB v6 thật: dữ liệu và reminders/completions còn nguyên.
@@ -8,7 +13,7 @@
 - Sửa sau review (`plans/reports/code-reviewer-261211-sync-room-v7.md`): bỏ vòng tạo lại danh mục mặc định trong `ScheduleViewModel` (hồi sinh danh mục đã xoá + REPLACE xoá dây chuyền sự kiện); migration 6→7 đặt danh mục mặc định chưa sửa và lịch mẫu về không-đẩy; dòng con thiếu cha không đẩy con trỏ; `stale` không ghi đè chỉnh sửa mới; bắt mọi lỗi thành `Failed`; mở app dùng KEEP (không huỷ lần đang chạy); `SyncEngine.connect` bỏ cờ 401 + con trỏ.
 - Còn biết (thấp): `@Upsert` gặp trùng (`source`,`external_id`) với id khác thì bỏ qua dòng; `stale` thiếu `server_row` sẽ gửi lại mỗi lần.
 - Chưa kiểm chứng: cài lên máy (migration v6→v7 trên dữ liệu thật của user); đồng bộ với server thật (agent lịch chưa có).
-- Chưa làm (task sau): màn Cài đặt quét QR / "Đồng bộ ngay" / trạng thái / cảnh báo lệch giờ — chưa có thì app chưa bật được đồng bộ.
+- Màn kết nối: xong ở task 6.
 
 **4. Đặt lại chuông sau khởi động lại máy** — code xong, chờ test tay trên máy (xem dưới).
 Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên máy (điện thoại mất kết nối adb 2026-11-21), chờ test tay. User duyệt "vá luôn".
@@ -38,7 +43,6 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 |---|---|---|
 | Chuông sau khi khởi động lại máy | Thêm receiver `BOOT_COMPLETED` (ISSUES.md) | Ảnh hưởng sự kiện quan trọng; gợi ý làm kế tiếp |
 | Rủi ro bảo mật nhỏ | Tắt log BODY Groq, bỏ log 4 ký tự key, gỡ Firebase không dùng, chặn `SampleDataSeeder` vào dữ liệu thật | Độc lập, từng việc nhỏ |
-| Màn kết nối đồng bộ | Quét QR (url+token), "Đồng bộ ngay", trạng thái, số dòng chờ/lỗi, cảnh báo lệch giờ 2 phút (doc 14 mục 4.4, 7, 8.1) | Cần chọn thư viện quét QR không phụ thuộc Google Play Services (máy Redmi ROM nội địa) |
 | Báo repo chính cập nhật doc 13/14 | Đã chốt 2026-12-11: `server_time`, giờ VN, giữ riêng `description`/`reminder_note`, sự kiện kéo về mặc định bật chuông | DECISIONS 2026-12-11; app không sửa doc gốc |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 

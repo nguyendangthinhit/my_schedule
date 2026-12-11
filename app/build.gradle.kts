@@ -99,6 +99,7 @@ dependencies {
   implementation(libs.androidx.constraintlayout)
   implementation(libs.androidx.datastore.preferences) // con trỏ đồng bộ (doc 14 mục 4.2)
   implementation(libs.androidx.work.runtime.ktx) // đồng bộ nền 15 phút (doc 14 mục 4.4)
+  implementation(libs.zxing.android.embedded) // quét QR kết nối, không cần Google Play Services (doc 14 mục 8.1)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)

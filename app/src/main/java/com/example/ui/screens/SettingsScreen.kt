@@ -337,6 +337,12 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        // Section: Đồng bộ lịch với agent lịch (doc 14)
+        item {
+            com.example.ui.components.SyncSettingsCard()
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+
         // Section: Thông báo & Nhắc nhở
         item {
             Surface(

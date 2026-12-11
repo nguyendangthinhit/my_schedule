@@ -8,7 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Trạng thái đồng bộ cục bộ: con trỏ kéo từng bảng, cờ token bị từ chối, kết quả lần chạy cuối. */
 interface SyncStateStore {
@@ -19,7 +21,17 @@ interface SyncStateStore {
     suspend fun recordRun(atMillis: Long, ok: Boolean, message: String)
     /** Kết nối mới (quét QR): bỏ cờ 401 và mọi con trỏ, lần đồng bộ sau kéo lại toàn bộ (an toàn, idempotent). */
     suspend fun resetForNewConnection()
+    suspend fun setClockSkew(skewMs: Long?)
 }
+
+/** Ảnh chụp trạng thái cho màn Cài đặt (doc 14 mục 4.4). */
+data class SyncStatusSnapshot(
+    val lastRunAt: Long?,
+    val lastRunOk: Boolean?,
+    val lastRunMessage: String?,
+    val authFailed: Boolean,
+    val clockSkewMs: Long?
+)
 
 private val Context.syncDataStore: DataStore<Preferences> by preferencesDataStore(name = "calendar_sync_state")
 
@@ -54,6 +66,14 @@ class DataStoreSyncStateStore(context: Context) : SyncStateStore {
         }
     }
 
+    override suspend fun setClockSkew(skewMs: Long?) {
+        store.edit { if (skewMs == null) it.remove(CLOCK_SKEW) else it[CLOCK_SKEW] = skewMs }
+    }
+
+    val snapshot: Flow<SyncStatusSnapshot> = store.data.map {
+        SyncStatusSnapshot(it[LAST_RUN_AT], it[LAST_RUN_OK], it[LAST_RUN_MESSAGE], it[AUTH_FAILED] ?: false, it[CLOCK_SKEW])
+    }
+
     private fun cursorKey(table: String) = stringPreferencesKey("cursor_$table")
 
     private companion object {
@@ -61,5 +81,6 @@ class DataStoreSyncStateStore(context: Context) : SyncStateStore {
         val LAST_RUN_AT = longPreferencesKey("last_run_at")
         val LAST_RUN_OK = booleanPreferencesKey("last_run_ok")
         val LAST_RUN_MESSAGE = stringPreferencesKey("last_run_message")
+        val CLOCK_SKEW = longPreferencesKey("clock_skew_ms")
     }
 }

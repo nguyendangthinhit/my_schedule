@@ -18,10 +18,10 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 | Room | v7, migration 2→…→6 tay, 6→7 AutoMigration; test migration 3→4, 4→5, 5→6, 6→7; không còn destructive migration |
 | Gemini / Groq | Tích hợp, failover và xoay key có code; Groq mặc định `gpt-oss-120b` |
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
-| Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/`), test với server giả; agent lịch (repo chính, Pha 3) chưa có server; app chưa có màn quét QR nên chưa bật được |
+| Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) chưa có server nên chưa chạy thật |
 | Firebase | Khai báo dependency, không có code dùng |
 | CI | Không có |
-| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 60 test, 0 lỗi (gồm migration 6→7, engine đồng bộ) |
+| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 70 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).
@@ -29,8 +29,9 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 - ⏳ Code xong, chờ test tay (theo ghi chú ngày 2026-11-05): xóa lịch bằng AI có thẻ xác nhận, nút copy tin nhắn user, dán danh sách 35 buổi, failover Groq/Gemini, tự đổi model/provider khi chạm giới hạn (commit `4bc2bc2`).
 - 🧪 Code xong, chưa test: Study Planner, Weekly Review (chưa kiểm tra lại sau khi đổi model).
 - 🧪 Có trong code, chưa test tay (theo ghi chú): Việc cần làm, lịch 4 chế độ, lịch âm, thống kê, widget, nhắc việc, quản lý danh mục, theme (`project_state.md` §2 mô tả, chưa xác minh).
-- 🧪 Code xong, chưa chạy thật: Room v7, đồng bộ với agent lịch (kéo/đẩy, xoá mềm).
-- 🔲 Chưa có: màn kết nối đồng bộ (quét QR), chính sách quyền riêng tư.
+- ✅ Room v7: migration trên dữ liệu thật máy Samsung giữ đủ (2026-12-11, agent kiểm bằng sqlite).
+- 🧪 Code xong, chưa chạy thật (chờ agent lịch): đồng bộ (kéo/đẩy, xoá mềm), màn kết nối quét QR.
+- 🔲 Chưa có: chính sách quyền riêng tư.
 - ⛔ Không làm: chưa có quyết định "không làm" nào được ghi.
 
 ## 4. Ràng buộc và việc cần khi lên production

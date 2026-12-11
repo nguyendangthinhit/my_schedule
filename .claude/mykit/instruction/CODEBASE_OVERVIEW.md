@@ -19,7 +19,7 @@ app/src/main/java/com/example/
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
   models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*
-  sync/            Đồng bộ với agent lịch (doc 14): SyncApi, SyncEngine, SyncDao, SyncRowMappers, SyncTables, SyncWorker/SyncScheduler, token Keystore, con trỏ DataStore
+  sync/            Đồng bộ với agent lịch (doc 14): SyncApi, SyncEngine, SyncDao, SyncRowMappers, SyncTables, SyncWorker/SyncScheduler, SyncConnection + SyncQrPayload (kết nối bằng QR), token Keystore, con trỏ DataStore. UI: `ui/components/SyncSettingsCard.kt` + `viewmodel/SyncSettingsViewModel.kt`
   network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
@@ -68,7 +68,7 @@ Chi tiết: `docs/user-workflow.md`.
 Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` nạp lịch mẫu tháng 8/2026; `WelcomeScreen` nút đăng nhập là `TODO`.
 
 ## 11. Dependency
-- Dùng: Compose, Room, Retrofit/Moshi/OkHttp (+logging-interceptor), Coroutines, Navigation, Lifecycle, WorkManager, DataStore. Test: Robolectric, MockWebServer (agent lịch giả).
+- Dùng: Compose, Room, Retrofit/Moshi/OkHttp (+logging-interceptor), Coroutines, Navigation, Lifecycle, WorkManager, DataStore, zxing-android-embedded (quét QR, không cần Google Play Services). Test: Robolectric, MockWebServer (agent lịch giả).
 - Khai báo nhưng không thấy code dùng (grep `firebase` không ra kết quả trong `src/main`): `firebase.bom`, `firebase.ai`, `firebase.appcheck.recaptcha`, plugin `google.services`. Camera, DataStore, Coil, Firestore, Auth, location: đã comment.
 
 ## 12. Rủi ro và chưa nhất quán trong code

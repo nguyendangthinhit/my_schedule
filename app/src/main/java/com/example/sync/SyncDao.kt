@@ -73,4 +73,9 @@ internal interface SyncDao {
 
     @Query("SELECT COUNT(*) FROM sync_rejections")
     suspend fun rejectionCount(): Int
+
+    /** Số dòng chờ đẩy (dirty), kể cả dòng bị từ chối; hiện trong Cài đặt. */
+    @Query("""SELECT (SELECT COUNT(*) FROM boards WHERE dirty = 1) + (SELECT COUNT(*) FROM events WHERE dirty = 1)
+        + (SELECT COUNT(*) FROM reminders WHERE dirty = 1) + (SELECT COUNT(*) FROM event_completions WHERE dirty = 1)""")
+    suspend fun dirtyCount(): Int
 }

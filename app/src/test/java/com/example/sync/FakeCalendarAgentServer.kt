@@ -94,4 +94,6 @@ class InMemorySyncStateStore : SyncStateStore {
     override suspend fun setAuthFailed(failed: Boolean) { authFailed = failed }
     override suspend fun recordRun(atMillis: Long, ok: Boolean, message: String) { lastMessage = message }
     override suspend fun resetForNewConnection() { authFailed = false; cursors.clear() }
+    var clockSkewMs: Long? = null
+    override suspend fun setClockSkew(skewMs: Long?) { clockSkewMs = skewMs }
 }
