@@ -1,6 +1,6 @@
 # Hợp đồng công cụ MCP của agent lịch
 
-Trạng thái: đã duyệt 2026-11-20 (user đồng ý ba điểm: `complete_event` cần duyệt; chưa có công cụ sửa sự kiện có sẵn; giữ hai cửa vào agent lịch). Tên công cụ lấy từ thiết kế gốc mục 4.3; tham số và kết quả là đề xuất, chốt khi viết mã.
+Trạng thái: đã duyệt 2026-11-20 (user đồng ý ba điểm: `complete_event` cần duyệt; chưa có công cụ sửa sự kiện có sẵn; giữ hai cửa vào agent lịch). 2026-12-12: sửa theo D-25/D-26 (duyệt ở web và app, Zalo đã bỏ). Tên công cụ lấy từ thiết kế gốc mục 4.3; tham số và kết quả là đề xuất, chốt khi viết mã.
 Nguồn: thiết kế gốc mục 4.3, 5; `calendar-data-model.md`; `job-queue-and-logging.md`; D-02, D-06, D-08, D-11, D-12, D-14, D-17, D-18.
 Agent lịch là dịch vụ trên mạng (D-11). Agent chính gọi qua client MCP hạn chế; app dùng API đồng bộ riêng (xem `calendar-data-model.md` mục 6). Hai cửa vào tách nhau để luật "không xoá/dời" chỉ áp cho agent, không chặn người dùng xoá trong app.
 
@@ -72,7 +72,7 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 ## 6. Phía agent chính
 
 - Client MCP nằm sau giao diện công cụ lịch (ranh giới ở `system-architecture.md` mục 3).
-- Lệnh `/lich` đi thẳng bằng luật; tin tự nhiên để model chọn công cụ. Hành động ghi vẫn dừng chờ duyệt: nút trên web, hoặc `/duyet <mã>` trên Zalo, chỉ ở kênh gốc (D-18; xem `job-queue-and-logging.md`).
+- Lệnh `/lich` đi thẳng bằng luật; tin tự nhiên để model chọn công cụ. Hành động ghi vẫn dừng chờ duyệt: nút trên web hoặc app, hoặc `/duyet <mã>` trong chat app (D-23, D-25; xem `job-queue-and-logging.md`).
 - Khi agent lịch không phản hồi: báo lỗi về kênh gốc, không đoán kết quả.
 
 ## 7. Việc còn mở
