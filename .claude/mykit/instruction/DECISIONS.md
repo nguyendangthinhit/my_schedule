@@ -71,3 +71,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bổ sung sau review (2026-12-11):** bỏ việc `ScheduleViewModel` tự tạo lại danh mục mặc định (chỉ `AppDatabase` tạo). Bản nâng từ v6: danh mục mặc định chưa bị sửa và lịch mẫu còn nguyên được đặt về không-đẩy trong migration 6→7; danh mục mặc định đã sửa vẫn được đẩy lên.
 - **User chốt (2026-12-11):** `/sync/v1/status` trả giờ server ở trường `server_time` (epoch ms). Cần cập nhật doc 14 mục 3.3 ở repo chính.
 - **User chốt (2026-12-11):** (a) sự kiện mới kéo về chưa hoàn thành mặc định bật chuông (`has_reminder` không đồng bộ; chấp nhận lệch khi dùng nhiều máy/cài lại). (b) Múi giờ: mọi `date`/`start_time`/`end_time` là giờ Việt Nam (Asia/Ho_Chi_Minh); agent chính đổi giờ nguồn ngoài (ví dụ giờ Pháp) sang giờ VN trước khi ghi; app giữ nguyên cách lưu. (c) Giữ riêng `description` (mô tả) và `reminder_note` (câu hiện trên chuông). Cả ba cần ghi vào doc 13/14 ở repo chính `D:\py\git\Agent`.
+
+## 2026-12-11 — Chuông tính theo giờ Việt Nam; chuông ưu tiên `reminder_note`
+- **Bối cảnh:** D-24 (doc 13 mục 3.1): ngày/giờ sự kiện là giờ Việt Nam. App đặt chuông theo múi giờ của máy; máy đặt giờ Pháp sẽ kêu lệch 5–6 tiếng.
+- **Quyết định (user "sửa luôn"):** đổi giờ sự kiện sang thời điểm chuông bằng `DateUtils.EVENT_ZONE` (Asia/Ho_Chi_Minh). Khi đặt lại chuông, nội dung lấy `reminder_note` nếu có, không thì `description`.
+- **Hệ quả:** các chỗ hiển thị "hôm nay"/giờ hiện tại trên giao diện vẫn theo múi giờ máy (chưa đổi); khi ở nước ngoài, lịch hiển thị theo giờ VN còn "hôm nay" theo giờ máy. Ô ghi chú trong màn thêm sự kiện vẫn lưu vào `description` (cột `reminder_note` hiện chỉ nhận từ agent).

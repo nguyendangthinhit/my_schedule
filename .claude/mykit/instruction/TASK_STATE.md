@@ -1,6 +1,8 @@
 # TASK_STATE
 
 ## Current task
+**7. Chuông theo giờ Việt Nam (D-24)** — xong 2026-12-11: `DateUtils.EVENT_ZONE`, `NotificationHelper.scheduleEventReminder`; đặt lại chuông ưu tiên `reminder_note`. Test `util/EventZoneAlarmTest` (máy giờ Paris vẫn kêu đúng giờ VN); 71 test qua; đã cài Samsung. Chưa đổi: "hôm nay" trên giao diện vẫn theo múi giờ máy.
+
 **6. Màn kết nối đồng bộ (quét QR, doc 14 mục 8.1)** — code xong, 70 unit test qua, cài lên Samsung chạy được (2026-12-11). User chọn "làm QR như doc".
 - `sync/SyncQrPayload.kt` (đọc QR `{url, token}`, chỉ HTTPS), `sync/SyncConnection.kt` (thử `/status` bằng token mới, chỉ lưu khi được chấp nhận, đo lệch giờ, đồng bộ lần đầu), `viewmodel/SyncSettingsViewModel.kt`, `ui/components/SyncSettingsCard.kt` (thêm 1 mục vào `SettingsScreen`). Thư viện `zxing-android-embedded` 4.3.0 (quét trên máy, không cần Google Play Services; tự xin quyền camera).
 - Kiểm chứng: migration v6→v7 trên dữ liệu thật của Samsung giữ đủ (số liệu ở `docs/testing-acceptance.md` ca 15); DB trước khi cài đã sao lưu ra laptop (scratchpad phiên 2026-12-11).

@@ -3,9 +3,16 @@ package com.example.util
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 object DateUtils {
+    /**
+     * Múi giờ của mọi `date`/`start_time`/`end_time` trong lịch (D-24, doc 13 mục 3.1): giờ Việt Nam, kể cả khi
+     * điện thoại đang đặt múi giờ khác (ví dụ ở Pháp). Mốc epoch ms (`updated_at`...) vẫn là UTC.
+     */
+    val EVENT_ZONE: ZoneId = ZoneId.of("Asia/Ho_Chi_Minh")
+
     fun getVietnameseDayOfWeek(dayOfWeek: DayOfWeek, short: Boolean = false): String {
         return when (dayOfWeek) {
             DayOfWeek.MONDAY -> if (short) "T2" else "Thứ Hai"

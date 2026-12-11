@@ -22,7 +22,6 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
 
 object NotificationHelper {
 
@@ -260,7 +259,8 @@ object NotificationHelper {
         if (!isNotificationsEnabled(context)) return
 
         val reminderTime = startTime.minusMinutes(offsetMinutes.toLong())
-        val epochMillis = reminderTime.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        // Giờ sự kiện là giờ Việt Nam (D-24): máy đặt múi giờ khác vẫn kêu đúng thời điểm thật
+        val epochMillis = reminderTime.atZone(DateUtils.EVENT_ZONE).toInstant().toEpochMilli()
         val nowMillis = System.currentTimeMillis()
 
         if (epochMillis <= nowMillis) return // Event/Reminder already in the past
@@ -355,7 +355,8 @@ object NotificationHelper {
                     context = context,
                     eventId = event.id,
                     title = event.title,
-                    note = event.description ?: "",
+                    // reminder_note là câu hiện trên chuông (D-24); sự kiện nhập trong app chưa có thì dùng description
+                    note = event.reminderNote?.takeIf { it.isNotBlank() } ?: event.description ?: "",
                     startTime = startTime,
                     offsetMinutes = offsetMinutes,
                     isImportant = event.isImportant
