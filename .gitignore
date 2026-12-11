@@ -18,3 +18,9 @@ local.properties
 debug.keystore
 
 .env.local
+
+# Local tool kits and logs (not part of the app repo)
+.agents/
+.codex/
+.idea/
+.claude/hooks/.logs/
