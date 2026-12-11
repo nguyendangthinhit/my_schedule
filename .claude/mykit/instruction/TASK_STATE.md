@@ -44,7 +44,7 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 |---|---|---|
 | Chuông sau khi khởi động lại máy | Thêm receiver `BOOT_COMPLETED` (ISSUES.md) | Ảnh hưởng sự kiện quan trọng; gợi ý làm kế tiếp |
 | Rủi ro bảo mật nhỏ | Tắt log BODY Groq, bỏ log 4 ký tự key, gỡ Firebase không dùng, chặn `SampleDataSeeder` vào dữ liệu thật | Độc lập, từng việc nhỏ |
-| Báo repo chính cập nhật doc 13/14 | Đã chốt 2026-12-11: `server_time`, giờ VN, giữ riêng `description`/`reminder_note`, sự kiện kéo về mặc định bật chuông | DECISIONS 2026-12-11; app không sửa doc gốc |
+| Còn mở ở repo chính | `user_id` (doc 13, 14); cách lưu cảnh báo trùng giờ (doc 13) | Doc 12/13/14 đã ghi D-24 (commit `ce28685`, 2026-12-11), mục báo cập nhật doc đã xong |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 
 ## Source of truth
