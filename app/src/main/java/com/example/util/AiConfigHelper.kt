@@ -235,7 +235,7 @@ object AiConfigHelper {
 
         val nextIdx = activeGeminiKeyIndex.incrementAndGet() % keys.size
         val newKey = keys[nextIdx]
-        Log.i(TAG, "Rotated Gemini API key to index $nextIdx (prefix: ${newKey.take(4)}...)")
+        Log.i(TAG, "Rotated Gemini API key to index $nextIdx")
         return newKey
     }
 
@@ -322,7 +322,7 @@ object AiConfigHelper {
 
         val nextIdx = activeGroqKeyIndex.incrementAndGet() % keys.size
         val newKey = keys[nextIdx]
-        Log.i(TAG, "Rotated Groq API key to index $nextIdx (prefix: ${newKey.take(4)}...)")
+        Log.i(TAG, "Rotated Groq API key to index $nextIdx")
         return newKey
     }
 
@@ -409,7 +409,7 @@ object AiConfigHelper {
         if (key.isBlank()) return
         val until = System.currentTimeMillis() + cooldownMs
         rateLimitedKeys[key] = until
-        Log.w(TAG, "Marked key ${key.take(4)}... as rate-limited until $until")
+        Log.w(TAG, "Marked a key as rate-limited until $until")
     }
 
     // -------------------------------------------------------------
@@ -439,7 +439,7 @@ object AiConfigHelper {
             } catch (e: Exception) {
                 lastException = e
                 if (isOverloadOrRateLimit(e) && attemptsCount > 1 && attempt < attemptsCount - 1) {
-                    Log.w(TAG, "Gemini key ${currentKey.take(4)}... hit error (${e.message}). Rotating to next key...")
+                    Log.w(TAG, "Gemini key hit error (${e.message}). Rotating to next key...")
                     rotateToNextKey(context, currentKey)
                 } else {
                     throw e
@@ -473,7 +473,7 @@ object AiConfigHelper {
             } catch (e: Exception) {
                 lastException = e
                 if (isOverloadOrRateLimit(e) && attemptsCount > 1 && attempt < attemptsCount - 1) {
-                    Log.w(TAG, "Groq key ${currentKey.take(4)}... hit error (${e.message}). Rotating to next key...")
+                    Log.w(TAG, "Groq key hit error (${e.message}). Rotating to next key...")
                     rotateToNextGroqKey(context, currentKey)
                 } else {
                     throw e

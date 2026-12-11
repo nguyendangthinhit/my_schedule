@@ -1,16 +1,13 @@
 package com.example.data
 
-import android.content.Context
-import com.example.data.dao.ScheduleDao
-import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
+/**
+ * Lịch mẫu tháng 8/2026 của bản cũ. Không còn nạp vào cài đặt mới; chỉ dùng để migration 6→7 nhận ra
+ * lịch mẫu đã nạp trước đây và đặt chúng về không-đẩy (`AppDatabase.markSeedDataNotForSync`).
+ */
 object SampleDataSeeder {
 
-    private const val PREFS_NAME = "sample_data_prefs"
-    private const val KEY_SEEDED_AUG_2026_V1 = "seeded_sample_data_aug_2026_v1"
 
     fun getSampleEvents(): List<EventEntity> {
         val events = mutableListOf<EventEntity>()
@@ -238,35 +235,5 @@ object SampleDataSeeder {
         )
 
         return events
-    }
-
-    /**
-     * Nạp lịch mẫu tháng 8/2026 một lần khi DB chưa có sự kiện.
-     * - 10 danh mục mặc định do `AppDatabase` tạo (`updated_at = 0`, `dirty = 0`, doc 14 mục 6), không tạo ở đây.
-     * - Lịch mẫu chỉ nằm cục bộ (`dirty = 0`): không được đẩy lên agent lịch thành dữ liệu thật, và cài lại app
-     *   không nhân đôi lên server (UUID mỗi lần cài một khác).
-     * - Không còn vòng tự xoá "sự kiện trùng": khi đã đồng bộ, nó sẽ xoá mềm sự kiện thật kéo từ server về.
-     */
-    suspend fun seedSampleDataIfNeeded(context: Context, repository: EventRepository) = withContext(Dispatchers.IO) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val alreadySeeded = prefs.getBoolean(KEY_SEEDED_AUG_2026_V1, false)
-
-        if (!alreadySeeded && repository.getAllEventsList().isEmpty()) {
-            insertSampleEventsLocalOnly(repository)
-        }
-
-        prefs.edit().putBoolean(KEY_SEEDED_AUG_2026_V1, true).apply()
-    }
-
-    /** Ghi lịch mẫu rồi bỏ cờ dirty: dữ liệu demo không bao giờ được đẩy lên agent lịch. */
-    internal suspend fun insertSampleEventsLocalOnly(repository: EventRepository) {
-        val sampleEvents = getSampleEvents()
-        for (event in sampleEvents) {
-            repository.insertEvent(event, emptyList())
-            if (event.isCompleted) {
-                repository.setCompletion(event.id, event.startDate, true)
-            }
-        }
-        repository.markEventsLocalOnly(sampleEvents.map { it.id })
     }
 }

@@ -73,7 +73,7 @@ interface GeminiApiService {
 
         fun create(): GeminiApiService {
             val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BODY
+                level = HttpLoggingInterceptor.Level.NONE // URL chứa API key (query `key=`), không ghi log
             }
 
             val okHttpClient = OkHttpClient.Builder()

@@ -1,6 +1,9 @@
 # TASK_STATE
 
 ## Current task
+**9. Dọn rủi ro bảo mật nhỏ** — xong 2026-12-11 (user "làm luôn"). Log HTTP: Gemini NONE, Groq/ngày lễ BASIC; bỏ log tiền tố key; gỡ Firebase + plugin `google.services`; ngừng nạp lịch mẫu (bỏ `seedSampleDataIfNeeded`, `markEventsLocalOnly`, `SampleDataSeederTest`; giữ `getSampleEvents` cho migration 6→7). 74 test qua, `assembleDebug` qua, cài Samsung mở app không crash. Gỡ Firebase làm Gradle cần tải `concurrent-futures 1.1.0` (đã tải, build offline chạy lại được).
+- Chưa kiểm chứng tay: chat AI Gemini/Groq sau khi đổi log.
+
 **8. Cả app theo giờ Việt Nam + thời tiết theo vị trí máy** — code xong 2026-12-11 (user yêu cầu). `DateUtils.applyVietnamTimeZone` gọi ở `MyApplication` + khi đổi múi giờ; `util/WeatherLocationResolver.kt` (vị trí máy → lần trước → Đà Nẵng); `MainActivity` xin quyền vị trí rồi làm mới thời tiết; bỏ `WeatherHelper.getLastKnownCoordinates`. Test `VietnamTimeZoneTest`, `WeatherLocationResolverTest`; 75 test qua; đã cài Samsung, màn xin quyền vị trí hiện khi mở app.
 - User xác nhận trên Samsung 2026-12-11: cấp quyền vị trí, thời tiết ra Đà Nẵng.
 - Chưa kiểm chứng: Redmi (nhà cung cấp vị trí mạng của ROM nội địa).
@@ -29,7 +32,7 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 - Đã kiểm chứng: `testDebugUnitTest` 48 test, 0 lỗi. Test chính: manifest đăng ký đủ 4 action; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room.
 - Chưa kiểm chứng: `installDebug`; khởi động lại máy thật trên Samsung; **toàn bộ hành vi trên Redmi** (đặc biệt chặn "Tự khởi động" của HyperOS/MIUI: các điều kiện ghi ở deployment.md 2b là hiểu biết chung, chưa thử trên máy thật). Receiver `exported=false` nhận được broadcast hệ thống theo tài liệu Android nhưng chưa thử trên máy.
 - Cần user: cắm lại Samsung để cài; test khởi động lại trên Samsung rồi Redmi (`testing-acceptance.md` mục 11).
-- Chưa làm, ngoài phạm vi: nút trong app mở thẳng màn hình "Tự khởi động" của Xiaomi; đặt lại chuông khi đổi múi giờ/đổi giờ hệ thống.
+- Chưa làm, ngoài phạm vi: nút trong app mở thẳng màn hình "Tự khởi động" của Xiaomi. (Đặt lại chuông khi đổi múi giờ: không cần, chuông là mốc tuyệt đối theo giờ VN.)
 
 ## Đã hoàn thành
 | Mục | Nội dung | Xong (ngày) |
@@ -48,8 +51,7 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 ## Remaining
 | Mục | Việc | Ghi chú |
 |---|---|---|
-| Chuông sau khi khởi động lại máy | Thêm receiver `BOOT_COMPLETED` (ISSUES.md) | Ảnh hưởng sự kiện quan trọng; gợi ý làm kế tiếp |
-| Rủi ro bảo mật nhỏ | Tắt log BODY Groq, bỏ log 4 ký tự key, gỡ Firebase không dùng, chặn `SampleDataSeeder` vào dữ liệu thật | Độc lập, từng việc nhỏ |
+| Chuông sau khi khởi động lại máy | Code xong (task 4); còn test khởi động lại trên Samsung và Redmi | Cần user |
 | Còn mở ở repo chính | `user_id` (doc 13, 14); cách lưu cảnh báo trùng giờ (doc 13) | Doc 12/13/14 đã ghi D-24 (commit `ce28685`, 2026-12-11), mục báo cập nhật doc đã xong |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 

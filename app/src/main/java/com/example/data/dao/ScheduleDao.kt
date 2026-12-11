@@ -108,12 +108,6 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM events WHERE dirty = 1")
     suspend fun getDirtyEvents(): List<EventEntity>
 
-    /** Lịch mẫu chỉ nằm cục bộ: bỏ cờ dirty để không bị đẩy lên agent lịch. */
-    @Query("UPDATE events SET dirty = 0 WHERE id IN (:eventIds)")
-    suspend fun markEventsLocalOnly(eventIds: List<String>)
-
-    @Query("UPDATE event_completions SET dirty = 0 WHERE event_id IN (:eventIds)")
-    suspend fun markCompletionsLocalOnly(eventIds: List<String>)
 
     // ==========================================
     // REMINDERS

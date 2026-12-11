@@ -58,7 +58,7 @@
 
 ## 5. Môi trường và dữ liệu test
 - Emulator `emulator-5554`, thiết bị thật qua adb (cách chuẩn bị và lệnh: `docs/deployment.md` mục 2).
-- Dữ liệu: `data/SampleDataSeeder.kt`, danh sách 35 buổi thật trong `ParsePastedScheduleTest`.
+- Dữ liệu: danh sách 35 buổi thật trong `ParsePastedScheduleTest`.
 - Key AI: dùng key riêng để test, **tạo lại sau khi test** nếu từng dán vào chat/log.
 
 ## 6. Kiểm tra release

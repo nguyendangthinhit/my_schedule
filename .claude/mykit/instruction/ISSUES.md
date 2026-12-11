@@ -13,15 +13,14 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 
 ### Bảo mật key và log (2026-11-20)
 - Key Gemini/Groq lưu SharedPreferences dạng thô (`util/AiConfigHelper.kt`); Gemini gửi key qua query `key=` (`network/GeminiApiService.kt:60`).
-- `HttpLoggingInterceptor` mức BODY ở `GroqApiService.kt` (log nội dung và header Authorization); chưa kiểm tra Gemini/các service khác.
-- `AIChatViewModel.kt:275` log 4 ký tự đầu của key.
+- ~~Log BODY và log tiền tố key~~ — đã xử lý 2026-12-11: Gemini không log HTTP (key nằm trong URL), Groq và ngày lễ chỉ log BASIC, bỏ mọi log tiền tố key (`AiConfigHelper`, `AIChatViewModel`).
 - `allowBackup="true"`, chưa đọc `xml/backup_rules`.
 
-### Dependency Firebase không dùng (2026-11-20)
-- `app/build.gradle.kts`: `firebase.bom`, `firebase.ai`, `firebase.appcheck.recaptcha`, plugin `google.services`; không có code dùng trong `src/main`.
+### ~~Dependency Firebase không dùng~~ — đã gỡ 2026-12-11
+- Gỡ `firebase.*` và plugin `google.services` khỏi Gradle và `libs.versions.toml`.
 
-### Dữ liệu mẫu nạp vào DB thật (2026-11-20)
-- `MyApplication.kt` gọi `SampleDataSeeder.seedSampleDataIfNeeded`, lịch mẫu tháng 08/2026 (`data/SampleDataSeeder.kt`). Mức rủi ro với người dùng thật: chưa xác minh.
+### ~~Dữ liệu mẫu nạp vào DB thật~~ — đã xử lý 2026-12-11
+- Cài đặt mới không còn nạp lịch mẫu tháng 8/2026. Máy đã nạp từ trước vẫn còn các sự kiện đó (không tự xoá dữ liệu); người dùng tự xoá nếu muốn.
 
 ### Chuông báo sau khi khởi động lại máy (2026-11-20)
 - Đã vá 2026-11-21 (`util/BootReceiver.kt`, test tự động qua). Chưa test trên máy thật khởi động lại; **chưa test trên Redmi K60 Ultra (máy dùng thật, HyperOS/MIUI nội địa)**: ROM này chặn receiver nếu app chưa bật "Tự khởi động" (`docs/deployment.md` mục 2b).

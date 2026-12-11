@@ -242,7 +242,7 @@ class AIChatViewModel(
         val modelToUse = _activeModel.value
 
         val rawKey = getEffectiveApiKey()
-        Log.d("AIChat", "Provider: $provider, Model: $modelToUse, Key prefix: ${rawKey.take(4)}, length: ${rawKey.length}")
+        Log.d("AIChat", "Provider: $provider, Model: $modelToUse, has key: ${rawKey.isNotBlank()}")
 
         if (rawKey.isBlank()) {
             if (provider == AiProvider.GROQ) {

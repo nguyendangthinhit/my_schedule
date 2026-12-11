@@ -65,11 +65,11 @@ Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATION
 Chi tiết: `docs/user-workflow.md`.
 
 ## 10. Mức độ hoàn thiện
-Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` nạp lịch mẫu tháng 8/2026; `WelcomeScreen` nút đăng nhập là `TODO`.
+Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` chỉ còn danh sách lịch mẫu cũ cho migration 6→7 (không nạp vào cài đặt mới); `WelcomeScreen` nút đăng nhập là `TODO`.
 
 ## 11. Dependency
 - Dùng: Compose, Room, Retrofit/Moshi/OkHttp (+logging-interceptor), Coroutines, Navigation, Lifecycle, WorkManager, DataStore, zxing-android-embedded (quét QR, không cần Google Play Services). Test: Robolectric, MockWebServer (agent lịch giả).
-- Khai báo nhưng không thấy code dùng (grep `firebase` không ra kết quả trong `src/main`): `firebase.bom`, `firebase.ai`, `firebase.appcheck.recaptcha`, plugin `google.services`. Camera, DataStore, Coil, Firestore, Auth, location: đã comment.
+- Firebase và plugin `google.services` đã gỡ (2026-12-11). Camera, Coil, location (Play Services): đã comment.
 
 ## 12. Rủi ro và chưa nhất quán trong code
 1. Hai thư mục ViewModel: `viewmodel/` và `viewmodels/`.

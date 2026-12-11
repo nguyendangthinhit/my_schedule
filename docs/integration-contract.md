@@ -41,7 +41,7 @@ Phản hồi AI phải chứa khối đặc biệt để app đọc:
 
 ## 5. Bảo mật giữa hai bên
 - Key do người dùng nhập, lưu SharedPreferences dạng thô. Gemini truyền key qua query string.
-- Tất cả qua HTTPS. `HttpLoggingInterceptor` mức BODY trên Groq (có thể ghi log nội dung và header).
+- Tất cả qua HTTPS. `HttpLoggingInterceptor`: Gemini NONE (key trong query), Groq/ngày lễ/thời tiết BASIC.
 - Dữ liệu tối thiểu mỗi bên giữ: app giữ toàn bộ lịch; nhà cung cấp AI chỉ nhận phần lịch trong prompt (từ 14 ngày trước, tối đa 200 mục, bỏ Ngày lễ). Nhà cung cấp có lưu hay không: theo chính sách của họ, chưa kiểm tra.
 
 ## 6. Cài đặt và kiểm tra

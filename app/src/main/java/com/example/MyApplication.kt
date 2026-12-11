@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
-import com.example.data.SampleDataSeeder
 import com.example.sync.DataStoreSyncStateStore
 import com.example.sync.KeystoreSyncCredentialsStore
 import com.example.sync.SyncApi
@@ -63,9 +62,8 @@ class MyApplication : Application() {
         NotificationHelper.createNotificationChannels(this)
         com.example.util.AiConfigHelper.getEffectiveApiKey(this)
 
-        // Seed sample data for August 2026 if not already seeded and reschedule alarms
+        // Đặt lại chuông khi mở app. Không còn nạp lịch mẫu tháng 8/2026 vào dữ liệu thật.
         CoroutineScope(Dispatchers.IO).launch {
-            SampleDataSeeder.seedSampleDataIfNeeded(this@MyApplication, repository)
             NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this@MyApplication, repository)
         }
         SyncScheduler.schedulePeriodic(this)

@@ -19,9 +19,8 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 | Gemini / Groq | Tích hợp, failover và xoay key có code; Groq mặc định `gpt-oss-120b` |
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
 | Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) chưa có server nên chưa chạy thật |
-| Firebase | Khai báo dependency, không có code dùng |
 | CI | Không có |
-| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 70 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR) |
+| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 74 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).
@@ -35,9 +34,7 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 - ⛔ Không làm: chưa có quyết định "không làm" nào được ghi.
 
 ## 4. Ràng buộc và việc cần khi lên production
-- Chưa có quy trình release (xem `docs/deployment.md` §4-5): keystore, minify, tắt log BODY, mã hóa key AI, quyết định backup, (destructive migration đã bỏ 2026-11-21).
-- Gỡ `SampleDataSeeder` hoặc đảm bảo không nạp lịch mẫu vào dữ liệu thật.
-- Gỡ dependency Firebase nếu không dùng.
+- Chưa có quy trình release (xem `docs/deployment.md` §4-5): keystore, minify, mã hóa key AI, quyết định backup, (destructive migration đã bỏ 2026-11-21).
 - Sửa `README.md` (mẫu AI Studio).
 
 ## 5. Blocker / rủi ro lớn

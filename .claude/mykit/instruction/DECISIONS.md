@@ -81,3 +81,7 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** sau quyết định chuông theo giờ VN, "hôm nay"/giờ hiện tại vẫn theo múi giờ máy. Thời tiết luôn lấy toạ độ Hà Nội (lúc mở app gọi không có context; quyền vị trí chỉ được xin khi bật lại công tắc), user đã chuyển về Đà Nẵng.
 - **Quyết định (user yêu cầu):** (a) `MyApplication` đặt `TimeZone.setDefault(Asia/Ho_Chi_Minh)` cho cả tiến trình, đặt lại khi nhận `ACTION_TIMEZONE_CHANGED` (Android tự trả múi giờ tiến trình về múi giờ máy khi đổi). Chọn cách này thay vì sửa ~80 chỗ gọi `now()`. (b) Thời tiết dùng `LocationManager` của Android (không Google Play Services, chạy được trên Redmi ROM nội địa): vị trí đã biết < 30 phút → vị trí hiện tại (mạng rồi GPS, mỗi nguồn chờ 10 giây) → toạ độ lần trước → Đà Nẵng. Mở app xin quyền vị trí nếu đang bật thời tiết. Open-Meteo gọi với `timezone=Asia/Ho_Chi_Minh`.
 - **Hệ quả:** mọi giờ hiển thị trong app là giờ VN kể cả khi ở nước ngoài. Thông báo hệ thống (giờ trên thanh trạng thái) vẫn theo máy.
+
+## 2026-12-11 — Ngừng nạp lịch mẫu, gỡ Firebase, giảm log
+- **Quyết định (user "làm luôn"):** cài đặt mới không nạp lịch mẫu tháng 8/2026 (có nội dung cá nhân, lẫn vào dữ liệu thật); không tự xoá lịch mẫu đã nạp trên máy cũ. Gỡ Firebase (không có code dùng). Gemini không log HTTP vì key nằm trong URL; Groq/ngày lễ log BASIC; không log bất kỳ phần nào của key.
+

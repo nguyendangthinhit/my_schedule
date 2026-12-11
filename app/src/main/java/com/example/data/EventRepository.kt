@@ -174,15 +174,6 @@ class EventRepository internal constructor(
         onLocalWrite()
     }
 
-    /** Đánh dấu sự kiện (và lượt hoàn thành của nó) là chỉ cục bộ: không đẩy lên agent lịch. */
-    suspend fun markEventsLocalOnly(eventIds: List<String>) {
-        if (eventIds.isEmpty()) return
-        eventIds.chunked(500).forEach { chunk ->
-            scheduleDao.markEventsLocalOnly(chunk)
-            scheduleDao.markCompletionsLocalOnly(chunk)
-        }
-    }
-
     suspend fun deleteEvent(event: EventEntity) {
         deleteEventById(event.id)
     }

@@ -57,7 +57,7 @@ interface GroqApiService {
 
         fun create(): GroqApiService {
             val logging = HttpLoggingInterceptor().apply {
-                level = HttpLoggingInterceptor.Level.BODY
+                level = HttpLoggingInterceptor.Level.BASIC // chỉ dòng request/response; không log header Authorization và nội dung chat
             }
 
             val okHttpClient = OkHttpClient.Builder()

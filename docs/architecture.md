@@ -131,7 +131,7 @@ Chưa rà soát. Chưa có thông tin.
 |---|---|
 | AI xóa/ghi sai | Thẻ xác nhận trước khi xóa/thêm (`AIDeletionConfirmCard`) |
 | Lộ API key | Chưa có biện pháp mã hóa; nhắc người dùng tự tạo lại key khi lộ |
-| Log lộ nội dung lịch/key | `AIChatViewModel.kt:275,452` log tiền tố key (4 ký tự) và `finishReason` (log `RAW reply` đã bỏ); `GroqApiService.kt` bật `HttpLoggingInterceptor` mức BODY (log cả nội dung và header Authorization) |
+| Log lộ nội dung lịch/key | Đã giảm 2026-12-11: không log tiền tố key; Gemini không log HTTP (key trong URL); Groq, ngày lễ, thời tiết log BASIC (dòng request/response, không header, không nội dung). Còn log `finishReason` |
 | Backup đám mây | `allowBackup="true"`; cấu hình tại `xml/backup_rules`, `xml/data_extraction_rules` (chưa đọc) |
 | Bản release | `isMinifyEnabled = false`; chưa có cấu hình release riêng |
 
