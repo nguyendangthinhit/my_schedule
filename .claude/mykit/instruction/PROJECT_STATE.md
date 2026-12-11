@@ -9,19 +9,19 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 
 ## 1. Dự án
 - My Schedule: quản lý lịch cá nhân + trợ lý AI + widget. Chưa phát hành (`versionCode 1`).
-- Giai đoạn: viết lại app theo vai trò agent con. Bước 1 (Room v6) xong; bước đồng bộ chưa làm.
+- Giai đoạn: viết lại app theo vai trò agent con. Room v7 theo doc 13 xong; code đồng bộ phía app xong (chưa có màn kết nối, chưa có server agent lịch để chạy thật).
 - Môi trường chạy: emulator `emulator-5554`, điện thoại thật `RF8R6009JNY` qua adb (đã cài và chạy bản mới nhất 2026-11-20; cách làm: `docs/deployment.md` mục 2).
 
 ## 2. Hạ tầng và tích hợp
 | Thành phần | Trạng thái |
 |---|---|
-| Room | v6, migration 2→3→4→5→6, test `Migration3To4Test`, `Migration4To5Test`, `Migration5To6Test`; không còn destructive migration |
+| Room | v7, migration 2→…→6 tay, 6→7 AutoMigration; test migration 3→4, 4→5, 5→6, 6→7; không còn destructive migration |
 | Gemini / Groq | Tích hợp, failover và xoay key có code; Groq mặc định `gpt-oss-120b` |
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
-| Agent lịch (API đồng bộ) | **Chưa có code**; app không nối thẳng Supabase (D-08) |
+| Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/`), test với server giả; agent lịch (repo chính, Pha 3) chưa có server; app chưa có màn quét QR nên chưa bật được |
 | Firebase | Khai báo dependency, không có code dùng |
 | CI | Không có |
-| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 48 test, 0 lỗi (gồm hàng rào AI, BootReceiver) |
+| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 60 test, 0 lỗi (gồm migration 6→7, engine đồng bộ) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).
@@ -29,7 +29,8 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 - ⏳ Code xong, chờ test tay (theo ghi chú ngày 2026-11-05): xóa lịch bằng AI có thẻ xác nhận, nút copy tin nhắn user, dán danh sách 35 buổi, failover Groq/Gemini, tự đổi model/provider khi chạm giới hạn (commit `4bc2bc2`).
 - 🧪 Code xong, chưa test: Study Planner, Weekly Review (chưa kiểm tra lại sau khi đổi model).
 - 🧪 Có trong code, chưa test tay (theo ghi chú): Việc cần làm, lịch 4 chế độ, lịch âm, thống kê, widget, nhắc việc, quản lý danh mục, theme (`project_state.md` §2 mô tả, chưa xác minh).
-- 🔲 Chưa có: đồng bộ với agent lịch (kéo/đẩy, xoá mềm), chính sách quyền riêng tư.
+- 🧪 Code xong, chưa chạy thật: Room v7, đồng bộ với agent lịch (kéo/đẩy, xoá mềm).
+- 🔲 Chưa có: màn kết nối đồng bộ (quét QR), chính sách quyền riêng tư.
 - ⛔ Không làm: chưa có quyết định "không làm" nào được ghi.
 
 ## 4. Ràng buộc và việc cần khi lên production

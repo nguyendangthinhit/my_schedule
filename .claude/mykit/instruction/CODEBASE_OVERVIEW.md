@@ -15,10 +15,11 @@ App Android native "My Schedule": quản lý lịch (việc cần làm, lịch n
 ```
 app/src/main/java/com/example/
   MainActivity.kt, MyApplication.kt   Application: tạo DB/Repository, kênh thông báo, seed mẫu, đặt lại chuông + widget
-  data/            AppDatabase (v6, migrations), EventRepository (ghi tập trung), DashboardRepository,
+  data/            AppDatabase (v7, migrations), EventRepository (ghi tập trung), DashboardRepository,
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
   models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*
+  sync/            Đồng bộ với agent lịch (doc 14): SyncApi, SyncEngine, SyncDao, SyncRowMappers, SyncTables, SyncWorker/SyncScheduler, token Keystore, con trỏ DataStore
   network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
@@ -29,7 +30,7 @@ app/src/main/java/com/example/
   ui/components/   EventDetailSheet, DeleteConfirmationDialog, dashboard/
   widget/          3 provider (Small 2x2, Compact 4x2, Micro 2x1), ActionReceiver, Service, DataHelper, Renderer
   analytics/       AnalyticsEngine
-app/schemas/       Room schema export (4.json, 5.json)     app/src/test/  unit test (xem docs/testing-acceptance.md)
+app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  unit test (xem docs/testing-acceptance.md)
 ```
 
 ## 4. Entry point, state
@@ -46,10 +47,10 @@ app/schemas/       Room schema export (4.json, 5.json)     app/src/test/  unit t
 | `NotificationHelper` | Đặt/hủy AlarmManager, `rescheduleAllAlarmsAndRefreshWidgets`; 3 kênh (sound, silent, important); `showImportantNotification` (heads-up + full-screen intent), `canUseFullScreenIntent` |
 
 ## 6. Data flow
-Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget. AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
+Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget; `EventRepository.onLocalWrite` hẹn đồng bộ sau 5 giây. Đồng bộ: `SyncWorker` → `SyncEngine` đẩy dòng dirty rồi kéo theo con trỏ (boards → events → reminders → event_completions); có thay đổi thì đặt lại chuông + widget. Chưa có token thì bỏ qua (offline như cũ). AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
 
 ## 7. Database
-Room `schedule_database` v6. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts.
+Room `schedule_database` v7. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`), AutoMigration 6→7 (`events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`; Room dựng lại bảng vì minSdk 28 chưa có RENAME COLUMN) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts.
 
 ## 8. Xác thực và phân quyền
 Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATIONS (xin ở `MainScreen`, `SettingsScreen`), báo thức chính xác, USE_FULL_SCREEN_INTENT (Android 14+ có thể cần cấp trong Cài đặt).
@@ -67,7 +68,7 @@ Chi tiết: `docs/user-workflow.md`.
 Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` nạp lịch mẫu tháng 8/2026; `WelcomeScreen` nút đăng nhập là `TODO`.
 
 ## 11. Dependency
-- Dùng: Compose, Room, Retrofit/Moshi/OkHttp (+logging-interceptor), Coroutines, Navigation, Lifecycle.
+- Dùng: Compose, Room, Retrofit/Moshi/OkHttp (+logging-interceptor), Coroutines, Navigation, Lifecycle, WorkManager, DataStore. Test: Robolectric, MockWebServer (agent lịch giả).
 - Khai báo nhưng không thấy code dùng (grep `firebase` không ra kết quả trong `src/main`): `firebase.bom`, `firebase.ai`, `firebase.appcheck.recaptcha`, plugin `google.services`. Camera, DataStore, Coil, Firestore, Auth, location: đã comment.
 
 ## 12. Rủi ro và chưa nhất quán trong code

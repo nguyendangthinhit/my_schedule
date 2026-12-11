@@ -1,7 +1,17 @@
 # TASK_STATE
 
 ## Current task
-**4. Đặt lại chuông nhắc sau khi khởi động lại máy / cập nhật app** — code xong, build/test tự động qua, CHƯA cài lên máy (điện thoại mất kết nối adb 2026-11-21), chờ test tay. User duyệt "vá luôn".
+**5. Seeder theo doc 14 mục 6 + Room v7 + code đồng bộ với agent lịch** — code xong, review xong, 64 unit test qua (2026-12-11). User duyệt "làm việc số 2, làm luôn việc số 3". Plan: `plans/261211-1516-room-v7-and-calendar-sync/plan.md`.
+- Seeder: 10 danh mục mặc định `updated_at=0`, `dirty=0`; lịch mẫu chỉ cục bộ; bỏ vòng tự xoá sự kiện trùng.
+- Room v7 (AutoMigration 6→7): `events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`. Test chạy migration trên file DB v6 thật: dữ liệu và reminders/completions còn nguyên.
+- `sync/`: push (applied/stale/rejected, chỉ bỏ dirty khi `updated_at` chưa đổi), pull (con trỏ từng bảng, phân trang, giữ cột chỉ có ở app, xung đột theo `updated_at`), 401 dừng, 429/5xx thử lại; WorkManager 15 phút + 5 giây sau mỗi lần ghi + khi mở app; token Keystore.
+- Sửa sau review (`plans/reports/code-reviewer-261211-sync-room-v7.md`): bỏ vòng tạo lại danh mục mặc định trong `ScheduleViewModel` (hồi sinh danh mục đã xoá + REPLACE xoá dây chuyền sự kiện); migration 6→7 đặt danh mục mặc định chưa sửa và lịch mẫu về không-đẩy; dòng con thiếu cha không đẩy con trỏ; `stale` không ghi đè chỉnh sửa mới; bắt mọi lỗi thành `Failed`; mở app dùng KEEP (không huỷ lần đang chạy); `SyncEngine.connect` bỏ cờ 401 + con trỏ.
+- Còn biết (thấp): `@Upsert` gặp trùng (`source`,`external_id`) với id khác thì bỏ qua dòng; `stale` thiếu `server_row` sẽ gửi lại mỗi lần.
+- Chưa kiểm chứng: cài lên máy (migration v6→v7 trên dữ liệu thật của user); đồng bộ với server thật (agent lịch chưa có).
+- Chưa làm (task sau): màn Cài đặt quét QR / "Đồng bộ ngay" / trạng thái / cảnh báo lệch giờ — chưa có thì app chưa bật được đồng bộ.
+
+**4. Đặt lại chuông sau khởi động lại máy** — code xong, chờ test tay trên máy (xem dưới).
+Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên máy (điện thoại mất kết nối adb 2026-11-21), chờ test tay. User duyệt "vá luôn".
 - Máy đích thật: **Redmi K60 Ultra ROM nội địa** (HyperOS/MIUI, không có Google Play Services). Samsung SM-A325F (Android 13) chỉ để test. Code đúng cho cả hai: AlarmManager chuẩn AOSP, không phụ thuộc Google Play Services.
 - Làm gì: `util/BootReceiver.kt` (nhận `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `QUICKBOOT_POWERON` của Xiaomi/HTC → `rescheduleAllAlarmsAndRefreshWidgets` qua `goAsync()`); manifest thêm quyền `RECEIVE_BOOT_COMPLETED` + receiver (`exported=false`); `util/BootReceiverTest.kt` (2 test Robolectric); doc: `deployment.md` mục 2b (cấu hình HyperOS/MIUI), `testing-acceptance.md` mục 11, user-workflow, architecture, DECISIONS, ISSUES.
 - Đã kiểm chứng: `testDebugUnitTest` 48 test, 0 lỗi. Test chính: manifest đăng ký đủ 4 action; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room.
@@ -20,16 +30,16 @@
 ## Verification and blockers
 - Kiểm chứng 2026-11-21: `testDebugUnitTest` 46 test, 0 lỗi; `assembleDebug`, `installDebug` qua; app chạy trên `RF8R6009JNY`; user test tay đạt cả 3 task. Kết quả test tay do user báo, chưa có log chi tiết từng ca.
 - Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng `FileSystemAlreadyExistsException`; chạy lại thì pass (ISSUES.md).
-- Blocker: code đồng bộ chờ doc `calendar-sync-my-schedule.md` (agent lịch chưa có đặc tả API).
-- Thay đổi chưa commit (code và doc của 3 task trên).
+- Doc đồng bộ `calendar-sync-my-schedule.md` đã có và đã duyệt (2026-11-23) ở repo chính `D:\py\git\Agent\docs/`, nhưng **chưa copy vào `docs/agent-chinh/`** (kiểm 2026-12-11). `system-architecture.md`, `glossary-and-decisions.md` ở đây cũng cũ hơn bản gốc (D-20, D-23). Blocker còn lại: agent lịch chưa có code (Pha 3 repo chính, chưa bắt đầu).
+- Đã commit + push 2026-12-11 (`eb5235f`..`37f1be4`).
 
 ## Remaining
 | Mục | Việc | Ghi chú |
 |---|---|---|
-| Commit | Tách commit theo task (Room v6, hàng rào AI, doc/kit) | Chỉ khi user yêu cầu |
 | Chuông sau khi khởi động lại máy | Thêm receiver `BOOT_COMPLETED` (ISSUES.md) | Ảnh hưởng sự kiện quan trọng; gợi ý làm kế tiếp |
 | Rủi ro bảo mật nhỏ | Tắt log BODY Groq, bỏ log 4 ký tự key, gỡ Firebase không dùng, chặn `SampleDataSeeder` vào dữ liệu thật | Độc lập, từng việc nhỏ |
-| Đồng bộ với agent lịch | Đổi tên `start_date`→`date`, cột `boards` snake_case, thêm `user_id`/`server_updated_at`, code sync | Chờ doc API; chờ user chốt `reminder_note` vs `description`, múi giờ, `user_id` |
+| Màn kết nối đồng bộ | Quét QR (url+token), "Đồng bộ ngay", trạng thái, số dòng chờ/lỗi, cảnh báo lệch giờ 2 phút (doc 14 mục 4.4, 7, 8.1) | Cần chọn thư viện quét QR không phụ thuộc Google Play Services (máy Redmi ROM nội địa) |
+| Còn mở với repo chính | Múi giờ; `reminder_note` vs `description`; tên trường giờ server của `/status`; `has_reminder` cho sự kiện agent tạo | Ghi ở DECISIONS 2026-12-11 |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 
 ## Source of truth

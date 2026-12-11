@@ -24,7 +24,7 @@ Ngày rà soát code: 2026-11-20. Code là source of truth. Mục "chưa có th�
 | SDK | minSdk 28, targetSdk 36 (`app/build.gradle.kts`) |
 | Package | `com.aistudio.myschedule.xcvtq` |
 | Kiến trúc | MVVM + Repository (`viewmodel/`, `data/EventRepository.kt`) |
-| Lưu trữ | Room, DB `schedule_database`, version 5 (`AppDatabase.kt`) |
+| Lưu trữ | Room, DB `schedule_database`, version 7 (`AppDatabase.kt`) |
 | Mạng | Retrofit: Gemini, Groq, Open-Meteo, Nager.Date |
 | Chuông báo | AlarmManager + NotificationManager (`util/NotificationHelper.kt`, `NotificationReceiver.kt`; `BootReceiver.kt` đặt lại chuông sau khởi động lại máy/cập nhật app); sự kiện quan trọng: kênh riêng + full-screen intent + `ImportantEventActivity` |
 
@@ -50,20 +50,20 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v6)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v7)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
      └── Widget, AlarmManager ── đọc ─────────────────────┘
-(Chưa có)  Supabase / agent ngoài  <── sync hai chiều (kế hoạch)
+sync/SyncEngine (WorkManager) ── HTTPS /sync/v1 ──> agent lịch ──> Supabase (agent lịch chưa có server)
 ```
 
 ### 1.8 Hiện trạng so với đích
 | Hạng mục | Hiện trạng | Đích |
 |---|---|---|
-| Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`) | Đã có (Room v6) | |
+| Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`, tên cột theo doc 13) | Đã có (Room v7) | |
 | Xóa mềm qua Repository | Đã có (`EventRepository.deleteEventById`) | |
-| Remote/Supabase, đăng nhập, SyncEngine | Chưa có (không thấy code) | Sync hai chiều |
+| Đồng bộ với agent lịch (doc 14) | Code app có (`sync/`, 2026-12-11): push/pull, con trỏ, xung đột, token Keystore, WorkManager 15 phút. Chưa có màn quét QR/Cài đặt; agent lịch chưa có server | Sync hai chiều qua API agent lịch, không nối thẳng Supabase (D-08) |
 | Phiên bản web, agent | Chưa có | Ý tưởng trong `note.txt` |
 | Sự kiện quan trọng nổi toàn màn hình | Đã có (2026-11-20, user test tay đạt 2026-11-21): cờ `is_important`, kênh thông báo `schedule_event_channel_important`, `util/ImportantEventActivity.kt` | |
 
@@ -83,10 +83,11 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 
 | Bảng | Cột quan trọng | Sync? |
 |---|---|---|
-| `boards` | `id` (UUID), `name`, `colorHex`, `isVisible`, `sortOrder`, `updatedAt`, `deletedAt`, `dirty` | Có |
-| `events` | `id`, `title`, `description`, `board_id`, `start_date` (yyyy-MM-dd), `start_time`/`end_time` (HH:mm), `is_all_day`, `repeat_rule` (NONE/DAILY/WEEKLY/MONTHLY), `repeat_days`, `repeat_end_date`, `is_completed`, `has_reminder`, `is_important` (mặc định 0, v5), `location`, `reminder_note`, `source` (mặc định `app`), `external_id` (v6; unique cặp `source`+`external_id`), `created_at`, `updated_at`, `deleted_at`, `dirty` | Có |
+| `boards` | `id` (UUID), `name`, `color_hex`, `is_visible`, `sort_order`, `updated_at`, `deleted_at`, `dirty` (snake_case từ v7) | Có |
+| `events` | `id`, `title`, `description`, `board_id`, `date` (yyyy-MM-dd; tên `start_date` đến v6), `start_time`/`end_time` (HH:mm), `is_all_day`, `repeat_rule` (NONE/DAILY/WEEKLY/MONTHLY), `repeat_days`, `repeat_end_date`, `is_completed`, `has_reminder`, `is_important` (mặc định 0, v5), `location`, `reminder_note`, `source` (mặc định `app`), `external_id` (v6; unique cặp `source`+`external_id`), `created_at`, `updated_at`, `deleted_at`, `dirty` | Có |
 | `reminders` | `id`, `event_id`, `remind_before_minutes`, `is_triggered`, `notification_id`, + 3 cột sync | Có |
 | `event_completions` | `id`, `event_id`, `occurrence_date`, `is_completed`, `completed_at`, + 3 cột sync | Có |
+| `sync_rejections` | `table_name`, `row_id`, `updated_at`, `error` (v7; dòng bị agent lịch từ chối, không gửi lại tới khi sửa) | Không (cục bộ) |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
 | `weather_forecasts` | `date` (khóa), `tempAvg/Min/Max`, `weatherEmoji`, `conditionDescription`, `updatedAt` | Không |
 

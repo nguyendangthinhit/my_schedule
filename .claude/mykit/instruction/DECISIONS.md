@@ -56,3 +56,16 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** user thêm `AGENTS.md` mục 1b; hệ thống Agent ở repo chính `D:\py\git\Agent`.
 - **Quyết định (user):** app nhận lịch agent chính đã ghi (qua agent lịch, Supabase) về Room và đẩy sửa/dời/xoá mềm của người dùng lên. Chỉ nói chuyện với API đồng bộ của agent lịch; không giữ khoá Supabase (D-08), không mở cổng chờ kết nối. `docs/agent-chinh/` là chuẩn cho phần này, code sửa theo doc; bản gốc doc nằm ở repo chính, không sửa tại đây.
 - **Hệ quả:** thay quyết định 2026-11-20 "doc mới và code mới làm sau" cho phần agent con. `my-schedule-sync-app-tasks.md` (nối thẳng Supabase) lỗi thời. `.agents/`, `.codex/` không đưa lên git của app (user tự copy sang repo chính).
+
+## 2026-12-11 — Room v7 và code đồng bộ phía app (doc 14)
+- **Bối cảnh:** doc `calendar-sync-my-schedule.md` đã duyệt ở repo chính, copy sang `docs/agent-chinh/`. User duyệt làm seeder (mục 6), Room v7 và code đồng bộ.
+- **Quyết định (agent chọn ở chỗ doc để ngỏ, chờ user/repo chính xác nhận):**
+  - Dấu dòng `rejected`: bảng cục bộ `sync_rejections`; dòng không gửi lại cho đến khi `updated_at` đổi.
+  - Không thêm `user_id`, `server_updated_at` vào Room (doc 13 mục 2: chỉ có ở Supabase).
+  - Đổi tên cột bằng AutoMigration của Room (dựng lại bảng; minSdk 28 không có RENAME COLUMN); giữ tên thuộc tính Kotlin `startDate`.
+  - Sự kiện mới kéo về chưa hoàn thành được bật `has_reminder` (chuông mặc định 15 phút), vì công cụ MCP không có mốc nhắc mà doc 14 mục 10 ca 3 đòi chuông kêu.
+  - `/status`: giả định trường `server_time` (epoch ms).
+  - Lịch mẫu tháng 8/2026 chỉ cục bộ (`dirty=0`); bỏ vòng tự xoá sự kiện trùng khi khởi động (sẽ xoá mềm sự kiện thật kéo về).
+  - Token lưu bằng khoá AES-GCM trong Android Keystore, không thêm thư viện.
+- **Hệ quả:** cần repo chính chốt tên trường `/status`, quy ước `has_reminder`, múi giờ. Màn quét QR làm ở task sau.
+- **Bổ sung sau review (2026-12-11):** bỏ việc `ScheduleViewModel` tự tạo lại danh mục mặc định (chỉ `AppDatabase` tạo). Bản nâng từ v6: danh mục mặc định chưa bị sửa và lịch mẫu còn nguyên được đặt về không-đẩy trong migration 6→7; danh mục mặc định đã sửa vẫn được đẩy lên.
