@@ -1,6 +1,6 @@
 # Đồng bộ my_schedule ↔ Supabase (API đồng bộ của agent lịch)
 
-Trạng thái: đã duyệt 2026-11-23. Chữ "đề xuất" trong doc nay là đã chốt, gồm: seed 10 danh mục ở Supabase và `updated_at = 0` ở app (mục 6), chấp nhận chậm tối đa 15 phút (mục 4.4), ngưỡng cảnh báo lệch đồng hồ 2 phút (mục 7). Chốt 2026-11-21: cấp token bằng QR in ra terminal (mục 8.1).
+Trạng thái: đã duyệt 2026-11-23. Chữ "đề xuất" trong doc nay là đã chốt, gồm: seed 10 danh mục ở Supabase và `updated_at = 0` ở app (mục 6), chấp nhận chậm tối đa 15 phút (mục 4.4), ngưỡng cảnh báo lệch đồng hồ 2 phút (mục 7). Chốt 2026-11-21: cấp token bằng QR in ra terminal (mục 8.1). Chốt 2026-12-11 (khi app viết mã đồng bộ): `/status` trả trường `server_time` (mục 3.3), dấu `rejected` là bảng `sync_rejections` (mục 4.1), giờ Việt Nam và `has_reminder` (doc 13 mục 3.1).
 Nguồn: `calendar-data-model.md` (mục 2, 5, 6), `calendar-agent-mcp-tools.md`, `system-architecture.md` mục 4 luồng 5, `security-and-threat-model.md` T7, T8, T10; `my_schedule/my-schedule-sync-app-tasks.md` (bước 5 đến 10); mã Room v5 (`EventRepository.kt`, `ScheduleDao.kt`, `SampleDataSeeder.kt`, `AppDatabase.kt`; git pull 2026-11-21, commit 9e571ea); D-06, D-08, D-09, D-11.
 Doc này là cửa thứ nhất trong hai cửa vào agent lịch (`calendar-data-model.md` mục 6). Cửa MCP cho agent ở doc 12.
 
@@ -57,6 +57,8 @@ Một tiền tố `/sync/v1`. JSON, UTF-8. Mọi yêu cầu kèm `Authorization:
 
 Kiểm token và kết nối, trả giờ server. App dùng cho nút "Kiểm tra kết nối" và để đo lệch đồng hồ (mục 7).
 
+- Ra: `{ "server_time": <epoch ms UTC> }` (user chốt 2026-12-11; app đã code theo tên này).
+
 ### 3.4 Lỗi
 
 | HTTP | Khi nào | App làm gì |
@@ -75,7 +77,7 @@ Lỗi từng dòng (`rejected`) nằm trong kết quả 200, xem mục 4.
 2. Gửi lô; với từng kết quả:
    - `applied`: đặt `dirty = false` chỉ khi `updated_at` của dòng trong Room chưa đổi so với lúc gửi (người dùng có thể sửa tiếp giữa chừng).
    - `stale`: ghi bản server vào Room, `dirty = false` (bản server mới hơn).
-   - `rejected`: giữ `dirty = true`, đánh dấu lỗi để không gửi lại vô hạn; hiện số dòng lỗi trong Cài đặt. Cách lưu dấu lỗi (cột cục bộ hay bảng riêng) chọn khi viết mã.
+   - `rejected`: giữ `dirty = true`, đánh dấu lỗi để không gửi lại vô hạn; hiện số dòng lỗi trong Cài đặt. App lưu dấu lỗi ở bảng cục bộ `sync_rejections` (`table_name`, `row_id`, `updated_at`, `error`); dòng không được gửi lại cho tới khi `updated_at` đổi (người dùng sửa lại). Bảng này không đồng bộ.
 
 ### 4.2 Pull
 
@@ -84,7 +86,7 @@ Lỗi từng dòng (`rejected`) nằm trong kết quả 200, xem mục 4.
    - Chưa có ở Room: chèn, `dirty = false`.
    - Có, `dirty = false`: ghi đè.
    - Có, `dirty = true`: so `updated_at`; bản mới hơn thắng. Bản Room thắng thì giữ, lần push sau đẩy lên. Ghi log xung đột.
-3. Khi ghi đè, giữ nguyên cột chỉ có ở app: `dirty`, `is_triggered`, `notification_id`, và các cột đã hoãn khỏi đích (doc 13 mục 3.6). Không được xoá trạng thái chuông vì một lần pull.
+3. Khi ghi đè, giữ nguyên cột chỉ có ở app: `dirty`, `is_triggered`, `notification_id`, và các cột đã hoãn khỏi đích (doc 13 mục 3.6). Không được xoá trạng thái chuông vì một lần pull. Dòng `events` mới (chưa có ở Room) mà chưa hoàn thành thì đặt `has_reminder = true` (doc 13 mục 3.1).
 4. Dòng của chính app vừa push sẽ quay về ở lần pull (đã có `server_updated_at` mới). Cùng `updated_at` thì bỏ qua, không đụng Room.
 
 ### 4.3 Sau khi pull có thay đổi
@@ -185,9 +187,11 @@ File đó viết trước D-08 (07/11), cho app nối thẳng Supabase. So với
 - [x] Cách cấp token cho app: QR in ra terminal bằng lệnh chạy trên laptop, app quét (2026-11-21, mục 8.1).
 - [ ] Tên lệnh tạo token, cách lưu khoá quản trị: chọn khi viết mã agent lịch.
 - [ ] Nền tảng và ngôn ngữ của agent lịch (doc 20); quyết định cách viết trigger và giới hạn tốc độ.
-- [ ] Cách đánh dấu dòng `rejected` trong Room (mục 4.1).
+- [x] Cách đánh dấu dòng `rejected` trong Room: bảng `sync_rejections` (2026-12-11, mục 4.1).
+- [x] Tên trường giờ server ở `/status`: `server_time` (2026-12-11, mục 3.3).
 - [x] Seed 10 danh mục ở Supabase và `updated_at = 0` ở app (mục 6): chốt 2026-11-23.
 - [x] Ngưỡng cảnh báo lệch đồng hồ 2 phút; chậm đồng bộ 15 phút chấp nhận: chốt 2026-11-23.
 - [ ] Đẩy tức thì (Realtime/FCM) cho sự kiện gấp: hoãn, quay lại nếu chậm 15 phút gây trễ chuông thật.
 - [ ] Dọn dòng xoá mềm lâu ngày.
-- [ ] Quy ước múi giờ, `user_id` (theo doc 13).
+- [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, doc 13 mục 3.1).
+- [ ] `user_id` (theo doc 13).

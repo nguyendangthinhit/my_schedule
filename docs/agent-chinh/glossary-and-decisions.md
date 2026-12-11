@@ -76,6 +76,7 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-23 | 11/12 | Thay một phần D-18: mọi yêu cầu duyệt được ở cả web (nút) và Zalo (`/duyet <mã>`), quyết định đầu thắng, kết quả báo về kênh gốc. Chấp nhận rủi ro T19 | `approval-and-permissions.md`, `security-and-threat-model.md` T19 |
 | D-19 | 17/11 | Mã app my_schedule: bản chính ở ổ C (Android Studio), bản clone ở ổ D chỉ để đọc, `git pull` trước khi đọc; việc cần máy ảo ghi chú để trợ lý code bên dự án app làm; codebase agent và bộ kit sẽ push lên git để đồng bộ; `my_schedule/` nằm trong `.gitignore` của repo `Agent` (hai repo tách nhau, không submodule) | `DECISIONS.md` |
 | D-20 | 24/11 | Agent code chỉ dùng Codex (`codex exec`) dưới máy; agent chính gọi xuống máy chỉ qua Codex, Codex làm phần còn lại. Bỏ CLI code khác khỏi phạm vi 1 | `DECISIONS.md` |
+| D-24 | 11/12 | Lịch: `date`/`start_time`/`end_time` là giờ Việt Nam (agent chính đổi giờ nguồn ngoài trước khi ghi); giữ riêng `description` và `reminder_note`; `has_reminder` chỉ ở app, bật mặc định cho sự kiện mới kéo về; `/sync/v1/status` trả `server_time` | `calendar-data-model.md` mục 3.1, `calendar-sync-my-schedule.md` mục 3.3 |
 
 ## 3. Quyết định đang chờ
 

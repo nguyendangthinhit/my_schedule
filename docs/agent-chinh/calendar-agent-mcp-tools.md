@@ -43,6 +43,8 @@ Chưa có công cụ sửa tiêu đề, địa điểm, ghi chú của sự ki�
 ### `create_event`
 - Vào: `title`, `date`, `start_time`, `end_time`, `location`, `reminder_note`, `board_id`, `source`, `external_id` (hai trường cuối khi nguồn là hệ thống ngoài).
 - Ra: sự kiện đã tạo, kèm `warnings` (danh sách sự kiện trùng giờ).
+- `date`, `start_time`, `end_time` là giờ Việt Nam (D-24). Giờ từ nguồn ngoài (ví dụ giờ Pháp) phải đổi sang giờ Việt Nam trước khi gọi.
+- Không có mốc nhắc: app tự bật chuông mặc định 15 phút cho sự kiện mới kéo về (doc 13 mục 3.1). `reminder_note` là câu hiện trên chuông, khác `description`.
 - Trùng (`source`, `external_id`): trả về bản đã có, không tạo thêm (chạy lại an toàn).
 
 ### `complete_event`
@@ -80,4 +82,4 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 - [x] Sửa tiêu đề, địa điểm, ghi chú qua MCP: chưa có công cụ ở giai đoạn đầu (2026-11-20).
 - [ ] Cách cấp và thu hồi token.
 - [ ] Xử lý sự kiện lặp (nếu app có) cho `complete_event`.
-- [ ] Quy ước múi giờ cho `date`/`start_time` (xem `calendar-data-model.md`).
+- [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, D-24, `calendar-data-model.md` mục 3.1).

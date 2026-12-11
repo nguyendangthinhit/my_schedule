@@ -1,6 +1,6 @@
 # Mô hình dữ liệu lịch
 
-Trạng thái: đã duyệt 2026-11-20 (user đồng ý cả bốn đề xuất: cột giữ lại, tách hai cửa, hai cột chuông báo, UUID danh mục). Doc là chuẩn, code Room v5 sửa theo doc (mục 3.6). Còn mở: múi giờ, cảnh báo trùng, `user_id`. Phần "đề xuất" chưa được user chốt.
+Trạng thái: đã duyệt 2026-11-20 (user đồng ý cả bốn đề xuất: cột giữ lại, tách hai cửa, hai cột chuông báo, UUID danh mục). Doc là chuẩn, code Room v5 sửa theo doc (mục 3.6). Còn mở: cảnh báo trùng, `user_id`. Phần "đề xuất" chưa được user chốt. Cập nhật 2026-12-11 (user chốt khi app làm Room v7 + đồng bộ): múi giờ giờ Việt Nam, giữ riêng `description` và `reminder_note`, `has_reminder` cục bộ bật mặc định cho sự kiện kéo về (mục 3.1); mục 3.6 ghi tiến độ Room v7.
 Nguồn: mã Room v5 và `my_schedule/docs/architecture.md` mục 2 (git pull 2026-11-20, commit 05d0ae1), `my_schedule/my-schedule-sync-app-tasks.md` (cột thêm cho đồng bộ), thiết kế gốc mục 5, D-06, D-08, D-09.
 Mục 3.6 đã đối chiếu với entity Room v5 (đọc 2026-11-20). Bản `my_schedule/` ở ổ D chỉ để đọc (D-19); thay đổi chưa push ở ổ C thì chưa thấy.
 
@@ -33,14 +33,16 @@ Doc này là chuẩn; code app viết lại theo doc (user chốt 2026-11-20). T
 | Cột | Nguồn | Ghi chú |
 |---|---|---|
 | `id`, `title`, `date`, `start_time`, `end_time`, `location`, `reminder_note`, `board_id`, `is_completed` | Thiết kế đích | `date` dạng `yyyy-MM-dd`; giờ dạng `HH:mm` |
-| `description` (text, null), `is_all_day` (bool), `is_important` (bool, mặc định false), `created_at` (epoch ms) | Giữ từ app (user chốt 2026-11-20) | `is_important`: thông báo toàn màn hình |
+| `description` (text, null), `is_all_day` (bool), `is_important` (bool, mặc định false), `created_at` (epoch ms) | Giữ từ app (user chốt 2026-11-20) | `is_important`: thông báo toàn màn hình. `description` là mô tả sự kiện; `reminder_note` là câu hiện trên chuông. Hai cột riêng, không gộp (user chốt 2026-12-11) |
 | `source` | Thêm (D-09) | Nguồn: `app`, `gmail`, `slack`... Tách sự kiện tự động khỏi nhập tay |
 | `external_id` | Thêm (D-09) | Mã ở nguồn ngoài; cặp (`source`, `external_id`) unique để chạy lại không tạo trùng |
 | Cột chung | Mục 2 | |
 
 Giai đoạn đầu chưa có sự kiện lặp: không có `repeat_rule`, `repeat_days`, `repeat_end_date`; cũng chưa có `completed_at` và `has_reminder` ở `events` (nhắc nhở nằm ở bảng `reminders`). Thêm sau khi cần và ghi `DECISIONS.md`.
 
-Múi giờ: chưa chốt. Thiết kế gốc nêu hai múi giờ (Việt Nam, Pháp) cho phần trích giờ, nên cần chốt một quy ước trước khi viết `calendar-ingestion.md`.
+`has_reminder` chỉ có trong app, không đồng bộ (user chốt 2026-12-11): sự kiện mới kéo về mà chưa hoàn thành thì app bật chuông mặc định 15 phút, để sự kiện agent tạo qua MCP (không có mốc nhắc) vẫn kêu (doc 14 mục 10 ca 3). Chấp nhận lệch giữa các máy hoặc sau khi cài lại: tắt chuông ở máy này không làm tắt ở máy khác.
+
+Múi giờ (user chốt 2026-12-11, D-24): mọi `date`, `start_time`, `end_time` là giờ Việt Nam (Asia/Ho_Chi_Minh), lưu dạng chữ không kèm múi giờ. Agent chính đổi giờ của nguồn ngoài (ví dụ giờ Pháp trong email) sang giờ Việt Nam trước khi ghi. App giữ nguyên cách lưu. Các mốc epoch ms (`updated_at`, `created_at`, `completed_at`, `deleted_at`) vẫn là UTC.
 
 ### 3.2 `boards`
 
@@ -68,13 +70,15 @@ Nguồn: entity Room v5 trong `my_schedule/` (đọc 2026-11-20). Code sai doc t
 |---|---|---|---|
 | Ngày sự kiện | `date` | `start_date` | Đổi tên |
 | Địa điểm | `location` | Không có cột | Thêm cột |
-| Ghi chú nhắc | `reminder_note` | Không có cột (có `description`, và bảng `reminders`) | Thêm cột; quyết định `description` giữ hay gộp |
+| Ghi chú nhắc | `reminder_note` | Không có cột (có `description`, và bảng `reminders`) | Thêm cột; giữ riêng `description` (chốt 2026-12-11) |
 | `source`, `external_id` | Có | Không có | Thêm cột |
-| `user_id`, `server_updated_at` | Có (mục 2) | Không có | Thêm khi làm sync |
+| `user_id`, `server_updated_at` | Chỉ ở Supabase (mục 2) | Không có | Không thêm vào Room (server đặt) |
 | `boards` | snake_case | camelCase (`colorHex`...) | Đổi tên |
 | Xoá mềm, UUID, `updated_at`, `dirty` | Có | Đã có | Không |
 | Cột app có, giữ trong đích | Có | `description`, `is_all_day`, `is_important`, `created_at` | Không |
 | Cột app có, hoãn khỏi đích | Không (giai đoạn đầu) | `repeat_rule`, `repeat_days`, `repeat_end_date`, `completed_at`, `has_reminder` ở `events`; `is_triggered`, `notification_id` ở `reminders` | Giữ cục bộ hoặc bỏ khi viết lại |
+
+Tiến độ (đọc `my_schedule` commit `de7294d`, 2026-12-11): Room v6 thêm `location`, `reminder_note`, `source`, `external_id` + unique (`source`, `external_id`); Room v7 đổi `start_date` thành `date`, cột `boards` sang snake_case, thêm bảng cục bộ `sync_rejections`. Bảng trên giữ làm lịch sử; các việc "đổi tên", "thêm cột" đã xong.
 
 ## 4. Quan hệ
 
@@ -117,7 +121,8 @@ Nếu không tách, luật "không xoá/dời" sẽ mâu thuẫn với việc ng
 - [x] `is_triggered`, `notification_id`: không đưa vào đích (2026-11-20).
 - [x] Giữ bộ UUID cố định của 10 danh mục (2026-11-20).
 - [ ] Doc 12 chưa có `description`, `is_all_day`, `is_important` trong `create_event`/`list_events` (và `event_completions` dùng `occurrence_date`): đối chiếu khi viết mã.
-- [ ] Quy ước múi giờ.
+- [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, mục 3.1).
+- [x] `description` và `reminder_note` giữ riêng; `has_reminder` cục bộ, bật mặc định cho sự kiện kéo về (2026-12-11).
 - [ ] Cách lưu cảnh báo trùng.
 - [x] Tách hai cửa (mục 6) (2026-11-20).
 - [ ] Giữ `user_id` ngay từ đầu hay thêm khi cần RLS.
