@@ -653,6 +653,17 @@ fun TaskEventItem(
                             modifier = Modifier.size(12.dp)
                         )
                     }
+                    // Sự kiện do agent ghi từ nguồn ngoài (Gmail, Slack...): ghi rõ nguồn
+                    event.sourceLabel?.let { label ->
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "Từ $label",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.testTag("event_source_${event.id}")
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))

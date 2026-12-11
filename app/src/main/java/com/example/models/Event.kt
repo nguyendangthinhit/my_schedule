@@ -149,9 +149,25 @@ data class Event(
     val reminderNote: String = "",
     val hasReminder: Boolean = false,
     val reminderTimeOffsetMins: Int = 15,
-    val isImportant: Boolean = false
+    val isImportant: Boolean = false,
+    /** Nguồn sự kiện (cột `source`): `app` nếu tạo trong app; `gmail`, `slack`... nếu agent ghi từ nguồn ngoài. */
+    val source: String = SOURCE_APP
 ) {
+    /** Tên nguồn để hiện "Từ ...", null nếu sự kiện tạo trong app. */
+    val sourceLabel: String? get() = sourceLabelOf(source)
+
     val date: LocalDate get() = startTime.toLocalDate()
     val startHour: Int get() = startTime.hour
     val endHour: Int get() = if (endTime.minute > 0) endTime.hour + 1 else endTime.hour
+}
+
+const val SOURCE_APP = "app"
+
+fun sourceLabelOf(source: String): String? = when (source.trim().lowercase()) {
+    "", SOURCE_APP -> null
+    "gmail" -> "Gmail"
+    "slack" -> "Slack"
+    "teams" -> "Teams"
+    "google_chat", "googlechat" -> "Google Chat"
+    else -> source.trim().replaceFirstChar { it.uppercase() }
 }

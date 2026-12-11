@@ -1,6 +1,11 @@
 # TASK_STATE
 
 ## Current task
+**11. Sự kiện từ nguồn ngoài (Gmail...)** — code xong 2026-12-12. User hỏi đọc Gmail trong app; chọn **giữ thiết kế**: đọc Gmail là việc của Calendar_Asisstant ở repo `Agent` (hoãn), app chỉ nhận lịch qua đồng bộ.
+- App: `Event.source` + `sourceLabelOf` (`models/Event.kt`); danh sách sự kiện ở Home hiện "Từ Gmail"/"Từ Slack"... khi `source` khác `app`.
+- Sửa lỗi có từ trước: sửa sự kiện hoặc bấm hoàn thành dựng lại cả dòng từ model UI, làm `source` về `app`, mất `external_id`, `location`, `reminder_note`, `created_at`, cột lặp, rồi đẩy lên agent lịch. Nay chỉ chép các trường màn hình sửa được vào dòng đang có (`mergeEditedEvent` trong `ScheduleViewModel.kt`).
+- Kiểm chứng: 84 test qua (`viewmodel/EventSourceAndMergeTest`); cài Samsung, mở app không lỗi. Chưa thấy nhãn trên máy thật vì chưa có sự kiện từ nguồn ngoài (cần agent lịch).
+
 **10. Lịch sử chat AI (nhiều cuộc chat)** — xong 2026-12-12, user test tay trên Samsung đạt (ca 17). User chọn: nhiều cuộc chat, gửi tin gần nhất theo giới hạn ký tự, chỉ lưu chữ.
 - `data/entities/AiChatEntities.kt`, `data/dao/AiChatDao.kt`, `data/AiChatHistoryRepository.kt`, Room v8 (AutoMigration 7→8), `viewmodel/ChatContextWindow.kt` (8 000 ký tự thay mốc 10 tin), `ui/components/AiConversationListSheet.kt`; `AIChatViewModel` (mở lại cuộc gần nhất, mở/xoá/tạo mới, lưu tin hỏi + câu trả lời), nút lịch sử thay nút "Làm mới hội thoại" trong `AIScreen`.
 - Kiểm chứng: 82 test qua (thêm `Migration7To8Test`, `AiChatHistoryRepositoryTest`, `ChatContextWindowTest`); cài Samsung, migration v7→v8 trên dữ liệu thật giữ đủ (số liệu ở `docs/testing-acceptance.md` ca 16; DB trước khi cài sao lưu ở scratchpad phiên).

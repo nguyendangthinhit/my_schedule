@@ -20,7 +20,7 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
 | Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) chưa có server nên chưa chạy thật |
 | CI | Không có |
-| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-11: 82 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
+| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-12: 84 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).

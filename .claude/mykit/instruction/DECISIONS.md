@@ -90,3 +90,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Quyết định (user chọn):** nhiều cuộc chat, lưu Room (bảng `ai_conversations`, `ai_chat_messages`, v8, chỉ cục bộ, không đồng bộ lên agent lịch); gửi kèm các tin gần nhất trong 8 000 ký tự, không tóm tắt (tránh thêm lượt gọi API); chỉ lưu chữ, không khôi phục thẻ thêm/xoá lịch (tránh thao tác theo đề xuất cũ). Tin báo lỗi không lưu. Không đổi cuộc chat khi AI đang trả lời.
 - **Hệ quả:** nội dung chat (có thể chứa thông tin cá nhân) nằm trong DB của app; xoá cuộc chat là xoá hẳn.
 
+## 2026-12-12 — Không đọc Gmail trong app
+- **Bối cảnh:** user muốn app đọc thông tin từ nguồn khác như Gmail.
+- **Quyết định (user chọn "giữ thiết kế"):** app không kết nối Gmail. Đọc Gmail/Slack... thuộc Calendar_Asisstant phía server (doc `system-architecture.md`, token OAuth không nằm trên điện thoại), sự kiện về app qua đồng bộ với `source` tương ứng. App chỉ hiện nhãn nguồn và giữ nguyên `source`/`external_id` khi người dùng sửa.
+- **Hệ quả:** tính năng chỉ thấy được khi Calendar_Asisstant và agent lịch chạy (repo `Agent`).
+

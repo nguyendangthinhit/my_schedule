@@ -36,6 +36,10 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 - Ngoại lệ: câu mơ hồ → AI phải hỏi lại. **Chưa test thực tế trên máy** (kịch bản: `docs/testing-acceptance.md` mục 5-9).
 - Tiện ích: nút copy dưới mỗi tin nhắn trong chat, cả của người dùng lẫn AI (`ui/screens/AIScreen.kt`).
 
+## Luồng 4b. Sự kiện từ nguồn ngoài (Gmail, Slack...)
+- App không đọc Gmail. Calendar_Asisstant (repo `Agent`, đang hoãn) đọc nguồn, ghi vào agent lịch; app kéo về khi đồng bộ.
+- Danh sách sự kiện ở Home hiện "Từ Gmail"... khi `source` khác `app`. Người dùng sửa/xoá như sự kiện thường; khi sửa, app giữ nguyên `source`, `external_id`, địa điểm, ghi chú chuông.
+
 ## Luồng 5b. Lịch sử chat AI
 - Mở tab Trợ lý AI: mở lại cuộc chat gần nhất. Nút lịch sử (góc trên) mở danh sách cuộc chat: mở lại, xoá (có hỏi lại), "Cuộc chat mới". Đang chờ AI trả lời thì không đổi cuộc chat được.
 - Lưu trong Room trên máy, không đồng bộ. Chỉ lưu chữ: mở lại cuộc chat cũ thì thẻ thêm/xoá lịch không còn bấm được. Tin báo lỗi và câu dự phòng khi AI lỗi không lưu.

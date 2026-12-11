@@ -233,7 +233,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         val newCompleted = !event.isCompleted
         viewModelScope.launch {
             repository.updateEvent(
-                event.toEntity().copy(
+                event.mergeIntoStored().copy(
                     isCompleted = newCompleted,
                     updatedAt = System.currentTimeMillis(),
                     dirty = true
@@ -314,7 +314,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
             val reminders = if (updatedEvent.hasReminder) {
                 listOf(ReminderEntity(eventId = updatedEvent.id, remindBeforeMinutes = updatedEvent.reminderTimeOffsetMins))
             } else emptyList()
-            repository.updateEvent(updatedEvent.toEntity(), reminders)
+            repository.updateEvent(updatedEvent.mergeIntoStored(), reminders)
             if (context != null) {
                 NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
             }
@@ -419,8 +419,20 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         isCompleted = isCompleted,
         reminderNote = description ?: "",
         hasReminder = hasReminder,
-        isImportant = isImportant
+        isImportant = isImportant,
+        source = source
     )
+
+    /**
+     * Sửa sự kiện đã có: chỉ thay các trường màn hình sửa được, giữ nguyên các cột khác của dòng trong Room
+     * (`source`, `external_id`, `location`, `reminder_note`, `created_at`, lặp...). Không thì sự kiện từ Gmail
+     * bị đổi thành `source = app`, mất `external_id` (agent ghi lại sẽ tạo trùng) và mất địa điểm khi đẩy lên.
+     */
+    private suspend fun Event.mergeIntoStored(): EventEntity {
+        val edited = toEntity()
+        val stored = repository.getEventById(id) ?: return edited
+        return mergeEditedEvent(stored, edited)
+    }
 
     private fun Event.toEntity() = EventEntity(
         id = if (id.isNotBlank()) id else UUID.randomUUID().toString(),
@@ -437,6 +449,19 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         dirty = true
     )
 }
+
+/** Chép các trường màn hình sửa được từ [edited] vào [stored]; các cột còn lại của [stored] giữ nguyên. */
+internal fun mergeEditedEvent(stored: EventEntity, edited: EventEntity): EventEntity = stored.copy(
+    title = edited.title,
+    description = edited.description,
+    boardId = edited.boardId,
+    startDate = edited.startDate,
+    startTime = edited.startTime,
+    endTime = edited.endTime,
+    isCompleted = edited.isCompleted,
+    hasReminder = edited.hasReminder,
+    isImportant = edited.isImportant
+)
 
 class ScheduleViewModelFactory(private val repository: EventRepository) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {

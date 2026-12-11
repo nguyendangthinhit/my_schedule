@@ -4,6 +4,7 @@
 | File | Phạm vi |
 |---|---|
 | `data/Migration3To4Test.kt` | Migration Room v3→v4 |
+| `viewmodel/EventSourceAndMergeTest.kt` | Nhãn nguồn sự kiện; sửa sự kiện giữ `source`, `external_id`, địa điểm, ghi chú chuông |
 | `data/Migration7To8Test.kt`, `data/AiChatHistoryRepositoryTest.kt`, `viewmodel/ChatContextWindowTest.kt` | Migration v7→v8; lưu/xoá/sắp xếp cuộc chat AI; chọn tin gửi kèm theo giới hạn ký tự |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
