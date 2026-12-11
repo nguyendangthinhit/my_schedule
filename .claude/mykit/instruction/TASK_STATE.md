@@ -4,7 +4,8 @@
 **6. Màn kết nối đồng bộ (quét QR, doc 14 mục 8.1)** — code xong, 70 unit test qua, cài lên Samsung chạy được (2026-12-11). User chọn "làm QR như doc".
 - `sync/SyncQrPayload.kt` (đọc QR `{url, token}`, chỉ HTTPS), `sync/SyncConnection.kt` (thử `/status` bằng token mới, chỉ lưu khi được chấp nhận, đo lệch giờ, đồng bộ lần đầu), `viewmodel/SyncSettingsViewModel.kt`, `ui/components/SyncSettingsCard.kt` (thêm 1 mục vào `SettingsScreen`). Thư viện `zxing-android-embedded` 4.3.0 (quét trên máy, không cần Google Play Services; tự xin quyền camera).
 - Kiểm chứng: migration v6→v7 trên dữ liệu thật của Samsung giữ đủ (số liệu ở `docs/testing-acceptance.md` ca 15); DB trước khi cài đã sao lưu ra laptop (scratchpad phiên 2026-12-11).
-- Chưa kiểm chứng: giao diện mục đồng bộ và quét QR trên máy (chưa có agent lịch để tạo QR thật); hành vi trên Redmi.
+- User xác nhận trên Samsung 2026-12-11: màn quét QR mở được, đứng dọc (đã sửa khoá ngang mặc định của ZXing).
+- Chưa kiểm chứng: quét QR thật (chưa có agent lịch để tạo QR thật); hành vi trên Redmi.
 
 **5. Seeder theo doc 14 mục 6 + Room v7 + code đồng bộ với agent lịch** — code xong, review xong, 64 unit test qua (2026-12-11). User duyệt "làm việc số 2, làm luôn việc số 3". Plan: `plans/261211-1516-room-v7-and-calendar-sync/plan.md`.
 - Seeder: 10 danh mục mặc định `updated_at=0`, `dirty=0`; lịch mẫu chỉ cục bộ; bỏ vòng tự xoá sự kiện trùng.

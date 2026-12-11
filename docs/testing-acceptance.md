@@ -53,7 +53,7 @@
 
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
-16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services).
+16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services). Màn quét đứng dọc: user xác nhận trên Samsung 2026-12-11.
 17. "Đồng bộ ngay", "Kiểm tra kết nối", dòng trạng thái lần cuối, số dòng chờ đẩy / bị từ chối; đồng hồ máy lệch > 2 phút → cảnh báo đỏ.
 
 ## 5. Môi trường và dữ liệu test
