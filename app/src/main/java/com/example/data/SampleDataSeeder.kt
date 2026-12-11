@@ -2,7 +2,6 @@ package com.example.data
 
 import android.content.Context
 import com.example.data.dao.ScheduleDao
-import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import kotlinx.coroutines.Dispatchers
@@ -241,56 +240,33 @@ object SampleDataSeeder {
         return events
     }
 
+    /**
+     * Nạp lịch mẫu tháng 8/2026 một lần khi DB chưa có sự kiện.
+     * - 10 danh mục mặc định do `AppDatabase` tạo (`updated_at = 0`, `dirty = 0`, doc 14 mục 6), không tạo ở đây.
+     * - Lịch mẫu chỉ nằm cục bộ (`dirty = 0`): không được đẩy lên agent lịch thành dữ liệu thật, và cài lại app
+     *   không nhân đôi lên server (UUID mỗi lần cài một khác).
+     * - Không còn vòng tự xoá "sự kiện trùng": khi đã đồng bộ, nó sẽ xoá mềm sự kiện thật kéo từ server về.
+     */
     suspend fun seedSampleDataIfNeeded(context: Context, repository: EventRepository) = withContext(Dispatchers.IO) {
-        // Ensure all 10 default categories exist in SQL boards table
-        val defaultBoards = listOf(
-            BoardEntity(id = DefaultBoards.BOARD_WORK_ID, name = "Công việc", colorHex = "#3B82F6", isVisible = true, sortOrder = 0),
-            BoardEntity(id = DefaultBoards.BOARD_STUDY_ID, name = "Học tập", colorHex = "#10B981", isVisible = true, sortOrder = 1),
-            BoardEntity(id = DefaultBoards.BOARD_PLAY_ID, name = "Đi chơi", colorHex = "#06B6D4", isVisible = true, sortOrder = 2),
-            BoardEntity(id = DefaultBoards.BOARD_MEETING_ID, name = "Cuộc họp", colorHex = "#F59E0B", isVisible = true, sortOrder = 3),
-            BoardEntity(id = DefaultBoards.BOARD_HOLIDAY_ID, name = "Ngày lễ", colorHex = "#EF4444", isVisible = true, sortOrder = 4),
-            BoardEntity(id = DefaultBoards.BOARD_PERSONAL_ID, name = "Cá nhân", colorHex = "#8B5CF6", isVisible = true, sortOrder = 5),
-            BoardEntity(id = DefaultBoards.BOARD_HEALTH_ID, name = "Sức khỏe", colorHex = "#EC4899", isVisible = true, sortOrder = 6),
-            BoardEntity(id = DefaultBoards.BOARD_FINANCE_ID, name = "Tài chính", colorHex = "#14B8A6", isVisible = true, sortOrder = 7),
-            BoardEntity(id = DefaultBoards.BOARD_TASK_ID, name = "Việc cần làm", colorHex = "#6366F1", isVisible = true, sortOrder = 8),
-            BoardEntity(id = DefaultBoards.BOARD_FAMILY_ID, name = "Gia đình", colorHex = "#F97316", isVisible = true, sortOrder = 9)
-        )
-        val currentBoards = try { repository.getAllBoardsList() } catch (e: Exception) { emptyList() }
-        val currentNames = currentBoards.map { it.name.trim().lowercase() }.toSet()
-        val currentIds = currentBoards.map { it.id }.toSet()
-        for (board in defaultBoards) {
-            if (!currentNames.contains(board.name.trim().lowercase()) && !currentIds.contains(board.id)) {
-                repository.insertBoard(board)
-            }
-        }
-
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val alreadySeeded = prefs.getBoolean(KEY_SEEDED_AUG_2026_V1, false)
 
-        val existingEvents = repository.getAllEventsList()
-
-        // Deduplicate any existing duplicate events (e.g. from previous double initialization)
-        if (existingEvents.isNotEmpty()) {
-            val groups = existingEvents.groupBy { "${it.title}|${it.startDate}|${it.startTime}|${it.endTime}|${it.boardId}" }
-            for ((_, group) in groups) {
-                if (group.size > 1) {
-                    for (duplicate in group.drop(1)) {
-                        repository.deleteEventById(duplicate.id)
-                    }
-                }
-            }
-        }
-
-        if (!alreadySeeded && existingEvents.isEmpty()) {
-            val sampleEvents = getSampleEvents()
-            for (event in sampleEvents) {
-                repository.insertEvent(event, emptyList())
-                if (event.isCompleted) {
-                    repository.setCompletion(event.id, event.startDate, true)
-                }
-            }
+        if (!alreadySeeded && repository.getAllEventsList().isEmpty()) {
+            insertSampleEventsLocalOnly(repository)
         }
 
         prefs.edit().putBoolean(KEY_SEEDED_AUG_2026_V1, true).apply()
+    }
+
+    /** Ghi lịch mẫu rồi bỏ cờ dirty: dữ liệu demo không bao giờ được đẩy lên agent lịch. */
+    internal suspend fun insertSampleEventsLocalOnly(repository: EventRepository) {
+        val sampleEvents = getSampleEvents()
+        for (event in sampleEvents) {
+            repository.insertEvent(event, emptyList())
+            if (event.isCompleted) {
+                repository.setCompletion(event.id, event.startDate, true)
+            }
+        }
+        repository.markEventsLocalOnly(sampleEvents.map { it.id })
     }
 }

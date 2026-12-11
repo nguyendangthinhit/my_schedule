@@ -196,18 +196,8 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
     }
 
     init {
-        // Populate initial 10 boards if missing
-        viewModelScope.launch {
-            repository.allBoards.first().let { currentBoards ->
-                val currentNames = currentBoards.map { it.name.trim().lowercase() }.toSet()
-                val currentIds = currentBoards.map { it.id }.toSet()
-                EventCategory.DEFAULT_CATEGORIES.forEach { cat ->
-                    if (!currentNames.contains(cat.title.trim().lowercase()) && !currentIds.contains(cat.id)) {
-                        repository.insertBoard(cat.toEntity())
-                    }
-                }
-            }
-        }
+        // 10 danh mục mặc định do AppDatabase tạo (updated_at=0, dirty=0). Không tạo lại ở đây: danh mục đã xoá mềm
+        // sẽ bị hồi sinh và đẩy lên đè lệnh xoá, và insert REPLACE xoá dây chuyền sự kiện của nó (doc 14 mục 6).
         // Sync 7-day weather forecast into database
         refreshWeather()
     }
