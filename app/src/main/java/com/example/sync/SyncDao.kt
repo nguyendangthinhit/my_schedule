@@ -1,0 +1,76 @@
+package com.example.sync
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.example.data.entities.BoardEntity
+import com.example.data.entities.EventCompletionEntity
+import com.example.data.entities.EventEntity
+import com.example.data.entities.ReminderEntity
+import com.example.data.entities.SyncRejectionEntity
+
+/**
+ * Truy vấn riêng cho đồng bộ. Ghi từ server dùng @Upsert (INSERT rồi UPDATE), không dùng REPLACE:
+ * REPLACE xoá dòng cũ và kéo theo xoá dây chuyền reminders/completions qua khoá ngoại.
+ */
+@Dao
+internal interface SyncDao {
+    // Dòng chờ đẩy: dirty và chưa bị server từ chối ở đúng phiên bản (updated_at) này
+    @Query("""SELECT * FROM boards t WHERE t.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_rejections r
+        WHERE r.table_name = 'boards' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
+    suspend fun pendingBoards(): List<BoardEntity>
+
+    @Query("""SELECT * FROM events t WHERE t.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_rejections r
+        WHERE r.table_name = 'events' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
+    suspend fun pendingEvents(): List<EventEntity>
+
+    @Query("""SELECT * FROM reminders t WHERE t.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_rejections r
+        WHERE r.table_name = 'reminders' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
+    suspend fun pendingReminders(): List<ReminderEntity>
+
+    @Query("""SELECT * FROM event_completions t WHERE t.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_rejections r
+        WHERE r.table_name = 'event_completions' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
+    suspend fun pendingCompletions(): List<EventCompletionEntity>
+
+    // Chỉ bỏ dirty khi người dùng chưa sửa tiếp dòng đó trong lúc đang gửi (doc 14 mục 4.1)
+    @Query("UPDATE boards SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
+    suspend fun markBoardClean(id: String, sentUpdatedAt: Long)
+
+    @Query("UPDATE events SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
+    suspend fun markEventClean(id: String, sentUpdatedAt: Long)
+
+    @Query("UPDATE reminders SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
+    suspend fun markReminderClean(id: String, sentUpdatedAt: Long)
+
+    @Query("UPDATE event_completions SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
+    suspend fun markCompletionClean(id: String, sentUpdatedAt: Long)
+
+    @Query("SELECT * FROM boards WHERE id = :id LIMIT 1")
+    suspend fun board(id: String): BoardEntity?
+
+    @Query("SELECT * FROM events WHERE id = :id LIMIT 1")
+    suspend fun event(id: String): EventEntity?
+
+    @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
+    suspend fun reminder(id: String): ReminderEntity?
+
+    @Query("SELECT * FROM event_completions WHERE id = :id LIMIT 1")
+    suspend fun completion(id: String): EventCompletionEntity?
+
+    @Upsert suspend fun upsertBoard(row: BoardEntity)
+    @Upsert suspend fun upsertEvent(row: EventEntity)
+    @Upsert suspend fun upsertReminder(row: ReminderEntity)
+    @Upsert suspend fun upsertCompletion(row: EventCompletionEntity)
+
+    /** Sự kiện có mốc nhắc từ server thì bật chuông (cột cục bộ, không đổi dirty). */
+    @Query("UPDATE events SET has_reminder = 1 WHERE id = :eventId AND has_reminder = 0")
+    suspend fun enableEventReminder(eventId: String)
+
+    @Upsert suspend fun upsertRejection(row: SyncRejectionEntity)
+
+    @Query("DELETE FROM sync_rejections WHERE table_name = :table AND row_id = :id")
+    suspend fun clearRejection(table: String, id: String)
+
+    @Query("SELECT COUNT(*) FROM sync_rejections")
+    suspend fun rejectionCount(): Int
+}

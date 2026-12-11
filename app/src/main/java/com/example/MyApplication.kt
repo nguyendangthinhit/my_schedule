@@ -4,6 +4,11 @@ import android.app.Application
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
 import com.example.data.SampleDataSeeder
+import com.example.sync.DataStoreSyncStateStore
+import com.example.sync.KeystoreSyncCredentialsStore
+import com.example.sync.SyncApi
+import com.example.sync.SyncEngine
+import com.example.sync.SyncScheduler
 import com.example.util.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +16,22 @@ import kotlinx.coroutines.launch
 
 class MyApplication : Application() {
     val database by lazy { AppDatabase.getDatabase(this) }
-    val repository by lazy { EventRepository(database.scheduleDao()) }
+    val repository by lazy {
+        // Mỗi lần người dùng ghi: hẹn đồng bộ sau vài giây (doc 14 mục 4.4)
+        EventRepository(database.scheduleDao(), onLocalWrite = {
+            SyncScheduler.requestSync(this, SyncScheduler.AFTER_WRITE_DELAY_SECONDS)
+        })
+    }
+    val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
+    val syncEngine by lazy {
+        SyncEngine(
+            db = database,
+            credentials = syncCredentials,
+            state = DataStoreSyncStateStore(this),
+            apiFactory = { SyncApi.create(it) },
+            onDataChanged = { NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this, repository) }
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -23,5 +43,6 @@ class MyApplication : Application() {
             SampleDataSeeder.seedSampleDataIfNeeded(this@MyApplication, repository)
             NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this@MyApplication, repository)
         }
+        SyncScheduler.schedulePeriodic(this)
     }
 }

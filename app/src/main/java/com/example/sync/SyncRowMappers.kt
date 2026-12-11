@@ -1,0 +1,104 @@
+package com.example.sync
+
+import com.example.data.entities.BoardEntity
+import com.example.data.entities.EventCompletionEntity
+import com.example.data.entities.EventEntity
+import com.example.data.entities.ReminderEntity
+
+/**
+ * Chuyển entity Room <-> dòng đồng bộ (cột theo doc 13 mục 3). Khi ghi bản server vào Room, giữ nguyên
+ * cột chỉ có ở app (doc 14 mục 4.2 bước 3) và đặt `dirty = false`. Thiếu cột bắt buộc -> IllegalArgumentException.
+ */
+internal object SyncRowMappers {
+
+    fun boardToRow(b: BoardEntity): SyncRow = mapOf(
+        "id" to b.id, "name" to b.name, "color_hex" to b.colorHex, "is_visible" to b.isVisible,
+        "sort_order" to b.sortOrder, "updated_at" to b.updatedAt, "deleted_at" to b.deletedAt
+    )
+
+    fun boardFromRow(r: SyncRow, local: BoardEntity?): BoardEntity = BoardEntity(
+        id = r.str("id"), name = r.str("name"), colorHex = r.str("color_hex"),
+        isVisible = r.bool("is_visible", local?.isVisible ?: true),
+        sortOrder = r.longOrNull("sort_order")?.toInt() ?: local?.sortOrder ?: 0,
+        updatedAt = r.long("updated_at"), deletedAt = r.longOrNull("deleted_at"), dirty = false
+    )
+
+    fun eventToRow(e: EventEntity): SyncRow = mapOf(
+        "id" to e.id, "title" to e.title, "date" to e.startDate, "start_time" to e.startTime,
+        "end_time" to e.endTime, "location" to e.location, "reminder_note" to e.reminderNote,
+        "board_id" to e.boardId, "is_completed" to e.isCompleted, "description" to e.description,
+        "is_all_day" to e.isAllDay, "is_important" to e.isImportant, "created_at" to e.createdAt,
+        "source" to e.source, "external_id" to e.externalId,
+        "updated_at" to e.updatedAt, "deleted_at" to e.deletedAt
+    )
+
+    /**
+     * Sự kiện mới kéo về chưa có cột `has_reminder` (hoãn khỏi đích, công cụ MCP không có mốc nhắc):
+     * bật chuông mặc định cho sự kiện chưa hoàn thành, để sự kiện agent tạo vẫn kêu (doc 14 mục 10 ca 3).
+     */
+    fun eventFromRow(r: SyncRow, local: EventEntity?): EventEntity {
+        val isCompleted = r.bool("is_completed", false)
+        val deletedAt = r.longOrNull("deleted_at")
+        val base = local ?: EventEntity(
+            title = "", boardId = "", startDate = "",
+            hasReminder = !isCompleted && deletedAt == null
+        )
+        return base.copy(
+            id = r.str("id"), title = r.str("title"), startDate = r.str("date"), boardId = r.str("board_id"),
+            startTime = r.strOrNull("start_time"), endTime = r.strOrNull("end_time"),
+            location = r.strOrNull("location"), reminderNote = r.strOrNull("reminder_note"),
+            description = r.strOrNull("description"), isCompleted = isCompleted,
+            isAllDay = r.bool("is_all_day", false), isImportant = r.bool("is_important", false),
+            createdAt = r.longOrNull("created_at") ?: base.createdAt,
+            source = r.strOrNull("source") ?: base.source, externalId = r.strOrNull("external_id"),
+            updatedAt = r.long("updated_at"), deletedAt = deletedAt, dirty = false
+        )
+    }
+
+    fun reminderToRow(m: ReminderEntity): SyncRow = mapOf(
+        "id" to m.id, "event_id" to m.eventId, "remind_before_minutes" to m.remindBeforeMinutes,
+        "updated_at" to m.updatedAt, "deleted_at" to m.deletedAt
+    )
+
+    /** Giữ `is_triggered`, `notification_id` (trạng thái chuông của máy này); đổi mốc nhắc thì cho kêu lại. */
+    fun reminderFromRow(r: SyncRow, local: ReminderEntity?): ReminderEntity {
+        val minutes = r.long("remind_before_minutes").toInt()
+        return ReminderEntity(
+            id = r.str("id"), eventId = r.str("event_id"), remindBeforeMinutes = minutes,
+            isTriggered = local?.takeIf { it.remindBeforeMinutes == minutes }?.isTriggered ?: false,
+            notificationId = local?.notificationId,
+            updatedAt = r.long("updated_at"), deletedAt = r.longOrNull("deleted_at"), dirty = false
+        )
+    }
+
+    fun completionToRow(c: EventCompletionEntity): SyncRow = mapOf(
+        "id" to c.id, "event_id" to c.eventId, "occurrence_date" to c.occurrenceDate,
+        "completed_at" to c.completedAt, "updated_at" to c.updatedAt, "deleted_at" to c.deletedAt
+    )
+
+    /** `is_completed` chỉ có ở app; app quy ước bỏ tick = xoá mềm, nên suy ra từ `deleted_at`. */
+    fun completionFromRow(r: SyncRow): EventCompletionEntity {
+        val deletedAt = r.longOrNull("deleted_at")
+        return EventCompletionEntity(
+            id = r.str("id"), eventId = r.str("event_id"), occurrenceDate = r.str("occurrence_date"),
+            isCompleted = deletedAt == null, completedAt = r.long("completed_at"),
+            updatedAt = r.long("updated_at"), deletedAt = deletedAt, dirty = false
+        )
+    }
+}
+
+// JSON số đi qua Moshi thành Double; epoch ms (< 2^53) vẫn chính xác.
+internal fun SyncRow.str(key: String): String =
+    this[key] as? String ?: throw IllegalArgumentException("Thiếu cột $key")
+
+internal fun SyncRow.strOrNull(key: String): String? = this[key] as? String
+
+internal fun SyncRow.long(key: String): Long = longOrNull(key) ?: throw IllegalArgumentException("Thiếu cột $key")
+
+internal fun SyncRow.longOrNull(key: String): Long? = (this[key] as? Number)?.toLong()
+
+internal fun SyncRow.bool(key: String, default: Boolean): Boolean = when (val v = this[key]) {
+    is Boolean -> v
+    is Number -> v.toInt() != 0
+    else -> default
+}

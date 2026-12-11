@@ -72,6 +72,12 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  /** Mở app hoặc quay lại foreground: đồng bộ ngay (doc 14 mục 4.4); chưa có token thì worker bỏ qua. */
+  override fun onStart() {
+    super.onStart()
+    com.example.sync.SyncScheduler.requestSync(this)
+  }
+
   override fun onNewIntent(intent: android.content.Intent) {
     super.onNewIntent(intent)
     setIntent(intent)

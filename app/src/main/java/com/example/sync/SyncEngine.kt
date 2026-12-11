@@ -1,0 +1,203 @@
+package com.example.sync
+
+import android.database.sqlite.SQLiteException
+import android.util.Log
+import androidx.room.withTransaction
+import com.example.data.AppDatabase
+import com.example.data.entities.SyncRejectionEntity
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+
+/** Kết quả một lần đồng bộ; Worker dựa vào đây để quyết định thử lại hay không. */
+sealed class SyncOutcome {
+    data class Success(val stats: SyncStats) : SyncOutcome()
+    /** Chưa quét QR, hoặc token đã bị từ chối (401): không đồng bộ, không báo lỗi, app vẫn chạy offline. */
+    data class Skipped(val reason: String) : SyncOutcome()
+    /** 401: dừng, không tự thử lại cho đến khi có token mới (doc 14 mục 3.4). */
+    object AuthFailed : SyncOutcome()
+    data class Failed(val retryable: Boolean, val message: String) : SyncOutcome()
+}
+
+data class SyncStats(
+    var pushed: Int = 0,
+    var rejected: Int = 0,
+    var pulledApplied: Int = 0,
+    var conflictsKeptLocal: Int = 0,
+    var skippedRows: Int = 0
+)
+
+/**
+ * Một lần đồng bộ (doc 14 mục 2, 4): đẩy hết bốn bảng rồi kéo hết bốn bảng. Chạy lại nhiều lần vẫn an toàn.
+ * Log chỉ có số dòng, không có nội dung lịch hay token (doc 14 mục 8.2).
+ */
+class SyncEngine internal constructor(
+    private val db: AppDatabase,
+    private val credentials: SyncCredentialsStore,
+    private val state: SyncStateStore,
+    private val apiFactory: (SyncCredentials) -> SyncApi,
+    private val onDataChanged: suspend () -> Unit,
+    private val clock: () -> Long = System::currentTimeMillis
+) {
+    private val tables = syncTables(db.syncDao())
+
+    suspend fun sync(): SyncOutcome = RUN_LOCK.withLock {
+        val creds = credentials.load() ?: return SyncOutcome.Skipped("chưa kết nối")
+        if (state.isAuthFailed()) return SyncOutcome.Skipped("token bị từ chối, cần quét lại QR")
+        val outcome = try {
+            val api = apiFactory(creds)
+            val stats = SyncStats()
+            tables.forEach { push(api, it, stats) }
+            tables.forEach { pull(api, it, stats) }
+            if (stats.pulledApplied > 0) onDataChanged()
+            SyncOutcome.Success(stats)
+        } catch (e: HttpException) {
+            when (e.code()) {
+                401 -> { state.setAuthFailed(true); SyncOutcome.AuthFailed }
+                429, in 500..599 -> SyncOutcome.Failed(retryable = true, message = "HTTP ${e.code()}")
+                else -> SyncOutcome.Failed(retryable = false, message = "HTTP ${e.code()}") // 400: lỗi code app
+            }
+        } catch (e: IOException) {
+            SyncOutcome.Failed(retryable = true, message = "Mạng: ${e.javaClass.simpleName}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Dữ liệu server sai dạng, lỗi SQLite...: ghi nhận lỗi thay vì làm sập worker ở cùng chỗ mãi
+            Log.w(TAG, "Đồng bộ lỗi: ${e.javaClass.simpleName}")
+            SyncOutcome.Failed(retryable = false, message = "Lỗi: ${e.javaClass.simpleName}")
+        }
+        record(outcome)
+        outcome
+    }
+
+    /** Lưu thông tin kết nối mới (từ mã QR) và đặt lại trạng thái để đồng bộ chạy lại từ đầu. */
+    suspend fun connect(newCredentials: SyncCredentials) = RUN_LOCK.withLock {
+        credentials.save(newCredentials)
+        state.resetForNewConnection()
+    }
+
+    private suspend fun <E : Any> push(api: SyncApi, table: SyncTable<E>, stats: SyncStats) {
+        val dao = db.syncDao()
+        table.pending().chunked(SyncApi.PUSH_BATCH_SIZE).forEach { batch ->
+            val sent = batch.associateBy(table.idOf)
+            val response = api.push(SyncPushRequest(table.name, batch.map(table.toRow)))
+            for (result in response.results) {
+                val row = sent[result.id] ?: continue
+                val sentUpdatedAt = table.updatedAtOf(row)
+                when (result.status) {
+                    "applied" -> {
+                        table.markClean(result.id, sentUpdatedAt)
+                        dao.clearRejection(table.name, result.id)
+                        stats.pushed++
+                    }
+                    "stale" -> {
+                        // Bản server mới hơn: ghi đè Room (doc 14 mục 4.1), trừ khi người dùng đã sửa tiếp trong lúc
+                        // gửi; khi đó so updated_at như lúc kéo về để không mất chỉnh sửa mới.
+                        val current = table.findLocal(result.id)
+                        val force = current != null && table.updatedAtOf(current) == sentUpdatedAt
+                        result.serverRow?.let { applySafely(table, it, force, stats) }
+                    }
+                    "rejected" -> {
+                        dao.upsertRejection(SyncRejectionEntity(table.name, result.id, sentUpdatedAt, result.error, clock()))
+                        stats.rejected++
+                    }
+                    else -> Log.w(TAG, "${table.name}: trạng thái lạ ${result.status}")
+                }
+            }
+        }
+    }
+
+    private suspend fun <E : Any> pull(api: SyncApi, table: SyncTable<E>, stats: SyncStats) {
+        var cursor = state.getCursor(table.name)
+        while (true) {
+            val page = api.pull(table.name, cursor, SyncApi.PULL_PAGE_SIZE)
+            var blockedByMissingParent = false
+            db.withTransaction {
+                for (row in page.rows) {
+                    if (applySafely(table, row, force = false, stats) == ApplyResult.MISSING_PARENT) {
+                        blockedByMissingParent = true
+                        break
+                    }
+                }
+            }
+            // Dòng con tới trước dòng cha (agent ghi giữa hai lượt kéo): không đẩy con trỏ qua nó, lần sau kéo lại
+            // trang này (ghi lại dòng đã có là vô hại). Chỉ lưu con trỏ sau khi trang đã vào Room (doc 14 mục 4.2).
+            if (blockedByMissingParent) {
+                Log.w(TAG, "${table.name}: dòng thiếu dòng cha, giữ con trỏ để kéo lại lần sau")
+                break
+            }
+            val next = page.next
+            if (next != null && next != cursor) state.setCursor(table.name, next)
+            if (!page.hasMore || next == null || next == cursor) break
+            cursor = next
+        }
+    }
+
+    private enum class ApplyResult { APPLIED, UNCHANGED, MISSING_PARENT, INVALID }
+
+    /** Ghi một dòng; dòng sai dữ liệu hoặc vi phạm ràng buộc SQLite bị bỏ qua và đếm, không làm hỏng cả lần đồng bộ. */
+    private suspend fun <E : Any> applySafely(table: SyncTable<E>, row: SyncRow, force: Boolean, stats: SyncStats): ApplyResult {
+        val result = try {
+            apply(table, row, force, stats)
+        } catch (e: IllegalArgumentException) {
+            ApplyResult.INVALID
+        } catch (e: SQLiteException) {
+            ApplyResult.INVALID
+        }
+        when (result) {
+            ApplyResult.APPLIED -> stats.pulledApplied++
+            ApplyResult.INVALID, ApplyResult.MISSING_PARENT -> {
+                stats.skippedRows++
+                Log.w(TAG, "${table.name}: bỏ qua dòng ($result)")
+            }
+            ApplyResult.UNCHANGED -> Unit
+        }
+        return result
+    }
+
+    /**
+     * Ghi một dòng server vào Room theo luật doc 14 mục 4.2.
+     * `force`: bản server chắc chắn thắng (kết quả `stale` khi đẩy, bản máy chưa sửa thêm).
+     */
+    private suspend fun <E : Any> apply(table: SyncTable<E>, row: SyncRow, force: Boolean, stats: SyncStats): ApplyResult {
+        val id = row.str("id")
+        val local = table.findLocal(id)
+        val incoming = row.long("updated_at")
+        if (local != null && !force) {
+            val localUpdated = table.updatedAtOf(local)
+            if (!table.isDirty(local) && incoming == localUpdated) return ApplyResult.UNCHANGED // bản app vừa đẩy
+            if (table.isDirty(local) && incoming < localUpdated) {
+                Log.i(TAG, "${table.name}: xung đột, giữ bản trên máy (mới hơn), lần sau đẩy lên")
+                stats.conflictsKeptLocal++
+                return ApplyResult.UNCHANGED
+            }
+        }
+        if (!table.parentExists(row)) return ApplyResult.MISSING_PARENT
+        val entity = table.fromRow(row, local)
+        table.upsert(entity)
+        table.afterApply(entity)
+        db.syncDao().clearRejection(table.name, id) // bản server đã thay dòng từng bị từ chối
+        return ApplyResult.APPLIED
+    }
+
+    private suspend fun record(outcome: SyncOutcome) {
+        val (ok, message) = when (outcome) {
+            is SyncOutcome.Success -> true to with(outcome.stats) {
+                "đẩy $pushed, từ chối $rejected, kéo $pulledApplied, xung đột giữ máy $conflictsKeptLocal"
+            }
+            is SyncOutcome.Skipped -> return
+            SyncOutcome.AuthFailed -> false to "token bị từ chối"
+            is SyncOutcome.Failed -> false to outcome.message
+        }
+        state.recordRun(clock(), ok, message)
+        Log.i(TAG, "Đồng bộ ${if (ok) "xong" else "lỗi"}: $message")
+    }
+
+    companion object {
+        private const val TAG = "CalendarSync"
+        /** Chỉ một lần đồng bộ chạy tại một thời điểm trong tiến trình (doc 14 mục 4.4). */
+        private val RUN_LOCK = Mutex()
+    }
+}

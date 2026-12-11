@@ -97,7 +97,8 @@ dependencies {
   implementation(libs.androidx.appcompat)
   implementation(libs.google.material)
   implementation(libs.androidx.constraintlayout)
-  // implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.datastore.preferences) // con trỏ đồng bộ (doc 14 mục 4.2)
+  implementation(libs.androidx.work.runtime.ktx) // đồng bộ nền 15 phút (doc 14 mục 4.4)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -130,6 +131,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.robolectric)
+  testImplementation(libs.okhttp.mockwebserver) // agent lịch giả trong test đồng bộ
   testImplementation(libs.roborazzi)
   testImplementation(libs.roborazzi.compose)
   testImplementation(libs.roborazzi.junit.rule)
