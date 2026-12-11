@@ -36,7 +36,6 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 
 ## 4. Ràng buộc và việc cần khi lên production
 - Chưa có quy trình release (xem `docs/deployment.md` §4-5): keystore, minify, mã hóa key AI, quyết định backup, (destructive migration đã bỏ 2026-11-21).
-- Sửa `README.md` (mẫu AI Studio).
 
 ## 5. Blocker / rủi ro lớn
 - Chưa test thực tế các thay đổi AI trên máy thật: cần cắm điện thoại hoặc dùng emulator.

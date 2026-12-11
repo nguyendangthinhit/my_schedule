@@ -6,7 +6,7 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 
 ### Lệch tài liệu và code: `project_state.md` (2026-11-20)
 - `project_state.md` (gốc repo, nay ở `docs/archive/project-state-old.md`) ghi Room v3, Groq Llama 3.3 70B/Mixtral, "bảo mật tuyệt đối trên thiết bị"; code: `AppDatabase.kt:20` v4, `GroqApiService.kt:55-56` GPT-OSS.
-- **Đã xử lý 2026-11-20:** `project_state.md` → `docs/archive/project-state-old.md`, `TEMP_AI_FIX_NOTES.md` → `docs/archive/`. `ADB_DEPLOY_NOTES.md`, `AI_CHAT_TEST_NOTES.md` đã gộp vào `docs/deployment.md`, `docs/testing-acceptance.md` và xóa (2026-11-20). Còn lại: `README.md` vẫn là mẫu AI Studio.
+- **Đã xử lý 2026-11-20:** `project_state.md` → `docs/archive/project-state-old.md`, `TEMP_AI_FIX_NOTES.md` → `docs/archive/`. `ADB_DEPLOY_NOTES.md`, `AI_CHAT_TEST_NOTES.md` đã gộp vào `docs/deployment.md`, `docs/testing-acceptance.md` và xóa (2026-11-20). `README.md` viết lại 2026-12-12.
 
 ### ~~Dữ liệu có thể bị xóa sạch khi migration lỗi~~ — đã xử lý 2026-11-21
 - Đã bỏ `fallbackToDestructiveMigration`. Hệ quả mới: thiếu migration thì app crash khi mở DB; mọi đổi schema phải có migration + test.
