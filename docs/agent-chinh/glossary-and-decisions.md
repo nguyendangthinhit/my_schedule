@@ -19,7 +19,7 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | my_schedule | App lịch cá nhân Android. Room là bản sao cục bộ, đồng bộ hai chiều qua API của agent lịch |
 | Supabase | Postgres làm DB lịch duy nhất; chỉ agent lịch truy cập |
 | Za-go (đã bỏ, D-25) | Thư viện Go không chính thức để gửi nhận tin Zalo; không còn dùng |
-| App agent | App Android (Kotlin) của agent, không liên quan `my_schedule`: chat, job, duyệt trên điện thoại (`agent-app/`, chưa có mã; D-25, D-26) |
+| App agent | App Android (Kotlin) của agent, không liên quan `my_schedule`: chat, job, duyệt trên điện thoại (`agent-app/`, có mã từ 2026-12-12; D-25, D-26) |
 | Relay | Worker Cloudflare + Durable Object: chuyển khung giữa app và lõi, không lưu tin (`relay-worker/`, chưa có mã; D-25, D-26) |
 | Cổng Zalo (đã bỏ, D-25) | Tiến trình Go nhỏ từng giữ phiên Zalo; mã cũ ở `zalo_cu/`. Thay bằng relay và app ở trên |
 | Lõi | Phần Python của agent chính: định tuyến, gọi model, duyệt, job, SQLite, backend web |

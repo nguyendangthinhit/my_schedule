@@ -53,7 +53,7 @@ Quy tắc khi gặp phần mới: viết Python; chỉ chuyển sang Go khi thư
 
 - Relay (`relay-worker/`, chưa có mã): Worker Cloudflare và một Durable Object. Chỉ chuyển khung JSON giữa app và lõi; không lưu, không xếp hàng tin, không hiểu nội dung lệnh. Kiểm token trước khi nâng cấp WebSocket.
 - Lõi mở kết nối WSS ra relay (`/v1/laptop`), không nhận kết nối vào. Đứt mạng thì tự nối lại, chờ tăng dần tới tối đa 60 giây.
-- Không có logic trên relay hay app: xác thực người gửi, định tuyến, duyệt đều ở lõi Python. App (`agent-app/`, chưa có mã) chỉ hiện và gửi lệnh.
+- Không có logic trên relay hay app: xác thực người gửi, định tuyến, duyệt đều ở lõi Python. App (`agent-app/`) chỉ hiện và gửi lệnh.
 - Laptop tắt thì app báo offline. Hợp đồng khung và giao nhận ở `app-channel.md`.
 
 Phạm vi 1 giai đoạn đầu gồm 3 khối: agent chính (kèm web), agent code, agent lịch. Calendar_Asisstant (Gmail, Slack, Teams, Google Chat) hoãn, chưa nối và chưa sửa; sau này sẽ ghi vào agent lịch như một client nữa.
