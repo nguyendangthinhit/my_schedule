@@ -2,10 +2,10 @@
 
 > Ảnh chụp "dự án đang ở đâu". Tiến độ task: `TASK_STATE.md`. Cấu trúc code: `CODEBASE_OVERVIEW.md`. Lý do quyết định: `DECISIONS.md`. Vấn đề tồn tại: `ISSUES.md`.
 
-_Cập nhật: 2026-12-11_
+_Cập nhật: 2026-12-12_
 
 Mô hình hiện tại: app Android một người dùng/thiết bị, dữ liệu trong Room, gọi AI/thời tiết trực tiếp từ app.
-Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần con phía thiết bị của hệ thống Agent** (repo chính ở `D:\py\git\Agent`). Lịch do agent chính ghi qua MCP vào agent lịch (Supabase); app kéo về Room và đẩy thay đổi của người dùng lên qua API đồng bộ của agent lịch. App không nối thẳng Supabase, không mở cổng. Phần này theo `docs/agent-chinh/` là chuẩn.
+Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần con phía thiết bị của hệ thống Agent** (repo chính ở `D:\py\git\Agent`). Lịch do agent chính ghi qua MCP vào agent lịch (Supabase); app kéo về Room và đẩy thay đổi của người dùng lên qua API đồng bộ của agent lịch. App không nối thẳng Supabase, không mở cổng. Phần này theo `docs/agent-chinh/` là chuẩn. Từ 2026-12-12 (D-25/D-26 ở repo `Agent`): agent chính bỏ Zalo, kênh từ xa là app agent Android riêng qua relay Cloudflare; không ảnh hưởng đồng bộ lịch của app này ([DECISIONS](DECISIONS.md)).
 
 ## 1. Dự án
 - My Schedule: quản lý lịch cá nhân + trợ lý AI + widget. Chưa phát hành (`versionCode 1`).

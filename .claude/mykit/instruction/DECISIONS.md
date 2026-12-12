@@ -95,3 +95,7 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Quyết định (user chọn "giữ thiết kế"):** app không kết nối Gmail. Đọc Gmail/Slack... thuộc Calendar_Asisstant phía server (doc `system-architecture.md`, token OAuth không nằm trên điện thoại), sự kiện về app qua đồng bộ với `source` tương ứng. App chỉ hiện nhãn nguồn và giữ nguyên `source`/`external_id` khi người dùng sửa.
 - **Hệ quả:** tính năng chỉ thấy được khi Calendar_Asisstant và agent lịch chạy (repo `Agent`).
 
+## 2026-12-12 — Agent chính bỏ Zalo, thêm app agent qua relay (D-25, D-26 ở repo `Agent`)
+- **Bối cảnh:** repo `Agent` chốt D-25 (bỏ kênh Zalo; kênh từ xa mới là app Android riêng của agent, nối với lõi trên laptop qua relay Cloudflare Workers) và D-26 (thiết kế kênh app). Chi tiết: `docs/agent-chinh/change-impact-d25-d26-on-my-schedule.md`.
+- **Quyết định (user đồng ý):** `my_schedule` không đổi phần đồng bộ: doc 13, doc 14, API `/sync/v1`, QR token đồng bộ giữ nguyên. Đã copy bản mới của `glossary-and-decisions.md`, `system-architecture.md`, `calendar-agent-mcp-tools.md` và doc ảnh hưởng vào `docs/agent-chinh/`; sửa câu "Agent chính" trong `AGENTS.md` mục 1b.
+- **Không làm:** không thêm gì về Zalo, không nối app vào relay hay dùng token relay, không gộp chat app agent vào trợ lý AI của app, không tự làm phần liên kết app agent ⇄ `my_schedule` (chờ đặc tả từ repo `Agent`).

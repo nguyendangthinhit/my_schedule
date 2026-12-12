@@ -31,7 +31,7 @@ Không tự sửa `AGENTS.md`. Chỉ sửa khi user yêu cầu rõ.
 
 Dự án này (app Android my_schedule) không còn là app đứng một mình. Nó đang được viết lại thành **thành phần con (phía thiết bị) của hệ thống Agent**. Hệ thống do user thiết kế ở một dự án khác (repo `Agent`, chạy trên laptop), gồm:
 
-- **Agent chính**: điều phối, chạy local, có web localhost và kênh Zalo, đọc được Gmail và trích sự kiện từ đó.
+- **Agent chính**: điều phối, chạy local, có web localhost và app agent riêng (Android, nối qua relay Cloudflare, D-25), đọc được Gmail và trích sự kiện từ đó. App agent không phải `my_schedule`.
 - **Agent lịch**: dịch vụ trên mạng, giữ **một DB lịch duy nhất (Supabase)**. Agent chính ghi lịch vào đó qua công cụ MCP (doc `calendar-agent-mcp-tools.md`).
 - **Agent code**: chạy công cụ code (claude/codex) nền. Không liên quan trực tiếp tới dự án này.
 
