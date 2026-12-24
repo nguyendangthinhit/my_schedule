@@ -138,14 +138,14 @@ App chạy offline như hiện nay, không đồng bộ, không báo lỗi. Dòn
 
 Agent lịch không có giao diện, nên QR được in ra terminal bằng một lệnh chạy trên laptop.
 
-1. Chạy lệnh tạo token đồng bộ (tên lệnh chọn khi viết mã). Lệnh gọi agent lịch bằng khoá quản trị, agent lịch sinh token mới, lưu bản băm (không lưu token gốc), trả token về.
+1. Trong `calendar-agent/`, chạy `node scripts/new-token.mjs sync`. Lệnh gọi agent lịch bằng khoá quản trị, agent lịch sinh token mới, lưu bản băm (không lưu token gốc), trả token về.
 2. Lệnh in mã QR ra terminal. QR chứa `{ "url": "<địa chỉ agent lịch>", "token": "<token đồng bộ>" }`.
 3. Trong Cài đặt của app: "Kết nối đồng bộ" → mở camera quét QR. App gọi `/sync/v1/status` để thử; thành công thì lưu `url` và token vào Keystore, đánh dấu mọi dòng cần gửi lại (database phía server có thể đã làm mới; dòng server đã có thì trả `stale`, vô hại), chạy lần đồng bộ đầu.
 4. Tạo token mới thì token cũ hết hiệu lực ngay (chỉ một token đồng bộ còn sống). Mất máy hoặc lộ token: chạy lại lệnh, quét trên máy mới; máy cũ nhận 401.
 
 Giới hạn:
 - Token chỉ hiện trên terminal lúc chạy lệnh, không ghi ra file, không vào log hay git.
-- Khoá quản trị dùng để tạo token nằm ở biến môi trường hoặc file cấu hình ngoài repo trên laptop; agent chính không giữ nó và web localhost không có trang tạo token.
+- Khoá quản trị dùng để tạo token nằm ở `%USERPROFILE%\.agent-secrets\calendar-agent-admin-key` trên laptop và ở secret `ADMIN_KEY` của Worker (ít nhất 32 ký tự; thiếu thì cửa tạo token đóng); agent chính không giữ nó và web localhost không có trang tạo token.
 - Không làm đăng nhập tài khoản (chỉ một người dùng). Không làm nhập tay ở giai đoạn đầu; thêm nếu camera không dùng được.
 
 ### 8.2 Quy tắc chung
@@ -153,7 +153,7 @@ Giới hạn:
 - Token đồng bộ riêng cho app, khác token MCP của agent chính (doc 12 mục 5). Token đồng bộ chỉ gọi được `/sync/*`; token MCP không gọi được `/sync/*`.
 - Giai đoạn đầu không có `user_id` (doc 13 mục 2); sau này thêm thì suy ra từ token, không tin giá trị client gửi.
 - App lưu token bằng Keystore hoặc EncryptedSharedPreferences, không để trong `BuildConfig`, không vào git. Thu hồi: đổi token phía server, app nhận 401.
-- Chỉ HTTPS. Giới hạn tốc độ theo token.
+- Chỉ HTTPS. Giới hạn khoảng 120 yêu cầu mỗi phút cho mỗi loại token, tính riêng ở từng trung tâm dữ liệu Cloudflare và chỉ gần đúng; quá thì trả 429. Mục đích là chặn client chạy vòng lặp, không phải chống tấn công.
 - Bản release không log nội dung lịch hay token ra Logcat; log đồng bộ chỉ có số dòng đẩy, kéo, xung đột, lỗi.
 - Mô tả quyền riêng tư trong app phải sửa: dữ liệu lịch nằm trên server của người dùng (security doc mục 4).
 
@@ -186,8 +186,9 @@ File đó viết trước D-08 (07/11), cho app nối thẳng Supabase. So với
 ## 11. Việc còn mở
 
 - [x] Cách cấp token cho app: QR in ra terminal bằng lệnh chạy trên laptop, app quét (2026-11-21, mục 8.1).
-- [ ] Tên lệnh tạo token, cách lưu khoá quản trị: chọn khi viết mã agent lịch.
-- [ ] Nền tảng và ngôn ngữ của agent lịch (doc 20); quyết định cách viết trigger và giới hạn tốc độ.
+- [x] Tên lệnh tạo token, cách lưu khoá quản trị (2026-12-25, mục 8.1).
+- [x] Nền tảng và ngôn ngữ của agent lịch: Cloudflare Workers, TypeScript (2026-12-23, D-32).
+- [x] Trigger: `calendar-agent/migrations/0001_schema.sql` (2026-12-24). Giới hạn tốc độ: Rate Limiting của Cloudflare Workers (2026-12-25, mục 8.2).
 - [x] Cách đánh dấu dòng `rejected` trong Room: bảng `sync_rejections` (2026-12-11, mục 4.1).
 - [x] Tên trường giờ server ở `/status`: `server_time` (2026-12-11, mục 3.3).
 - [x] Seed 10 danh mục ở Supabase và `updated_at = 0` ở app (mục 6): chốt 2026-11-23.

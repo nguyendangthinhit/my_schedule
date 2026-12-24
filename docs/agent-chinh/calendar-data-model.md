@@ -18,9 +18,9 @@ Mục 3.6 đã đối chiếu với entity Room v5 (đọc 2026-11-20). Bản `m
 | `id` | Room, Supabase | UUID sinh phía client (Room v5 đã dùng UUID). Hai nơi cùng tạo bản ghi không đụng khoá |
 | `updated_at` | Room, Supabase | Epoch ms UTC, đặt lại mỗi lần ghi; dùng giải xung đột |
 | `deleted_at` | Room, Supabase | Null nếu chưa xoá; có giá trị là xoá mềm |
-| `server_updated_at` | Supabase | Do server đặt bằng `now()` mỗi lần insert/update; làm con trỏ kéo về, không dùng đồng hồ điện thoại |
+| `server_updated_at` | Supabase | Do trigger đặt bằng `clock_timestamp()` mỗi lần insert/update (doc 14 mục 5); làm con trỏ kéo về, không dùng đồng hồ điện thoại |
 | `dirty` | Chỉ Room | True nếu có thay đổi chưa đẩy lên; không có trên server |
-| `user_id` | Supabase | Chủ bản ghi; giữ để mở đường cho RLS về sau (D-08 hoãn RLS) |
+| `user_id` | Chưa có | Giai đoạn đầu không tạo cột này (một người dùng, D-08 hoãn RLS); thêm bằng migration khi cần |
 
 Doc chọn `deleted_at` (mốc thời gian, null nếu chưa xoá), không dùng cờ `isDeleted`. Room v5 cũng dùng `deleted_at`.
 
@@ -34,7 +34,7 @@ Doc này là chuẩn; code app viết lại theo doc (user chốt 2026-11-20). T
 |---|---|---|
 | `id`, `title`, `date`, `start_time`, `end_time`, `location`, `reminder_note`, `board_id`, `is_completed` | Thiết kế đích | `date` dạng `yyyy-MM-dd`; giờ dạng `HH:mm` |
 | `description` (text, null), `is_all_day` (bool), `is_important` (bool, mặc định false), `created_at` (epoch ms) | Giữ từ app (user chốt 2026-11-20) | `is_important`: thông báo toàn màn hình. `description` là mô tả sự kiện; `reminder_note` là câu hiện trên chuông. Hai cột riêng, không gộp (user chốt 2026-12-11) |
-| `source` | Thêm (D-09) | Nguồn: `app`, `gmail`, `slack`... Tách sự kiện tự động khỏi nhập tay |
+| `source` | Thêm (D-09) | Nguồn: `app`, `agent` (agent tạo theo lời chủ), `gmail`, `slack`... Tách sự kiện tự động khỏi nhập tay |
 | `external_id` | Thêm (D-09) | Mã ở nguồn ngoài; cặp (`source`, `external_id`) unique để chạy lại không tạo trùng |
 | Cột chung | Mục 2 | |
 
@@ -100,7 +100,7 @@ Thứ tự đồng bộ: `boards` → `events` → `reminders` → `event_comple
 | Trùng lịch | Tạo mới và gắn cảnh báo, không từ chối, không xoá/dời bản có sẵn |
 | Chống tạo trùng từ nguồn ngoài | Unique (`source`, `external_id`) |
 
-Cách thể hiện "cảnh báo trùng" trong dữ liệu (cột riêng hay tính khi truy vấn) chưa chốt; đề xuất tính khi truy vấn để không thêm cột.
+Cách thể hiện "cảnh báo trùng" trong dữ liệu (cột riêng hay tính khi truy vấn): tính khi tạo sự kiện, không thêm cột (2026-12-25).
 
 ## 6. Hai cửa vào agent lịch
 
@@ -120,10 +120,10 @@ Nếu không tách, luật "không xoá/dời" sẽ mâu thuẫn với việc ng
 - [x] Cột giữ/hoãn khỏi đích: giữ `description`, `is_all_day`, `is_important`, `created_at`; hoãn sự kiện lặp và các cột liên quan (2026-11-20).
 - [x] `is_triggered`, `notification_id`: không đưa vào đích (2026-11-20).
 - [x] Giữ bộ UUID cố định của 10 danh mục (2026-11-20).
-- [ ] Doc 12 chưa có `description`, `is_all_day`, `is_important` trong `create_event`/`list_events` (và `event_completions` dùng `occurrence_date`): đối chiếu khi viết mã.
+- [x] Doc 12 đã có `description`, `is_all_day`, `is_important` trong `create_event`/`list_events` (2026-12-25).
 - [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, mục 3.1).
 - [x] `description` và `reminder_note` giữ riêng; `has_reminder` cục bộ, bật mặc định cho sự kiện kéo về (2026-12-11).
-- [ ] Cách lưu cảnh báo trùng.
+- [x] Cảnh báo trùng: tính khi gọi `create_event`, không thêm cột (2026-12-25).
 - [x] Tách hai cửa (mục 6) (2026-11-20).
-- [ ] Giữ `user_id` ngay từ đầu hay thêm khi cần RLS.
+- [x] `user_id`: thêm khi cần RLS (2026-12-24, làm theo đề xuất trong plan agent lịch).
 - [ ] Sao lưu `schedule_database` và việc bỏ `fallbackToDestructiveMigration` (thuộc `calendar-sync-my-schedule.md`). Migration v3→v4→v5 đã có trong app.
