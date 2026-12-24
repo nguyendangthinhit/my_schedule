@@ -5,8 +5,11 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.entities.BoardEntity
+import com.example.data.SampleDataSeeder
+import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.ReminderEntity
+import com.example.data.entities.SyncRejectionEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -102,6 +105,40 @@ class SyncEngineTest {
         engine.sync()
         assertEquals(listOf("e2"), fake.pushedRows.map { it.second["id"] })
         assertFalse(dao.event("e2")!!.dirty)
+        assertEquals(0, dao.rejectionCount())
+    }
+
+    /** Sự kiện cũ 23:30-00:30 lưu trong một ngày: server sẽ từ chối nếu gửi nguyên. */
+    @Test
+    fun push_eventEndingPastMidnight_isCutToEndOfDay() = runBlocking {
+        dao.upsertBoard(board())
+        dao.upsertEvent(event("late", 100).copy(startTime = "23:30", endTime = "00:30"))
+        dao.upsertEvent(event("open", 100).copy(startTime = "23:30", endTime = null))
+        engine.sync()
+        val sent = fake.pushedRows.associate { it.second["id"] to it.second["end_time"] }
+        assertEquals("23:59", sent["late"])
+        assertEquals(null, sent["open"])
+    }
+
+    /** Dòng con bị từ chối vì thiếu cha phải lên được sau khi cha được nhận, dù chính nó không đổi. */
+    @Test
+    fun push_childRejectedForMissingParent_isResentNextSync() = runBlocking {
+        dao.upsertBoard(board())
+        dao.upsertEvent(event("e1", 100))
+        dao.upsertReminder(ReminderEntity(id = "r1", eventId = "e1", remindBeforeMinutes = 15, updatedAt = 100))
+        fake.onPush = { table, row ->
+            val error = if (table == "events") "end_before_start" else "parent_missing"
+            mapOf("id" to row["id"], "status" to "rejected", "error" to error)
+        }
+        engine.sync()
+        assertEquals(2, dao.rejectionCount())
+
+        dao.upsertEvent(dao.event("e1")!!.copy(endTime = "10:00", updatedAt = 200)) // chỉ sửa sự kiện
+        fake.pushedRows.clear()
+        fake.onPush = { _, row -> mapOf("id" to row["id"], "status" to "applied") }
+        engine.sync()
+        assertEquals(listOf("e1", "r1"), fake.pushedRows.map { it.second["id"] })
+        assertFalse(dao.reminder("r1")!!.dirty)
         assertEquals(0, dao.rejectionCount())
     }
 
@@ -252,6 +289,37 @@ class SyncEngineTest {
         val outcome = engine.sync()
         assertTrue(outcome is SyncOutcome.Failed)
         assertNotNull(state.lastMessage)
+    }
+
+    /** Dấu hoàn thành bỏ tick từ trước Room v4 còn `is_completed = 0` mà chưa xoá mềm: server phải hiểu là đã bỏ. */
+    @Test
+    fun push_untickedCompletion_isSentAsDeleted() = runBlocking {
+        dao.upsertBoard(board())
+        dao.upsertEvent(event("e1", 100, dirty = false))
+        dao.upsertCompletion(EventCompletionEntity(id = "c1", eventId = "e1", occurrenceDate = "2026-12-20",
+            isCompleted = false, completedAt = 50, updatedAt = 100))
+        engine.sync()
+        assertEquals(100.0, fake.pushedRows.single { it.first == "event_completions" }.second["deleted_at"])
+    }
+
+    /** Database phía server làm mới thì phải quét lại QR; lúc đó mọi dòng của người dùng phải lên lại, lịch mẫu thì không. */
+    @Test
+    fun connect_resendsEverythingExceptUntouchedSampleEvents() = runBlocking {
+        val sample = SampleDataSeeder.getSampleEvents().first().copy(id = "sample", dirty = false)
+        dao.upsertBoard(board(updatedAt = 10))
+        dao.upsertBoard(board(id = sample.boardId))
+        dao.upsertEvent(sample)
+        dao.upsertReminder(ReminderEntity(id = "r-sample", eventId = "sample", remindBeforeMinutes = 5, updatedAt = 1))
+        dao.upsertEvent(event("e1", 100, dirty = false))
+        dao.upsertReminder(ReminderEntity(id = "r1", eventId = "e1", remindBeforeMinutes = 5, updatedAt = 1, dirty = false))
+        dao.upsertEvent(event("refused", 100))
+        dao.upsertRejection(SyncRejectionEntity("events", "refused", 100, "invalid_value", 1))
+
+        engine.connect(SyncCredentials(fake.baseUrl(), "new-token"))
+        engine.sync()
+
+        assertEquals(setOf("b1", sample.boardId, "e1", "refused", "r1"), fake.pushedRows.map { it.second["id"] }.toSet())
+        assertEquals(0, dao.rejectionCount())
     }
 
     @Test

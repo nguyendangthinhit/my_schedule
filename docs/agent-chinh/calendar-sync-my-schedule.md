@@ -41,10 +41,10 @@ Một tiền tố `/sync/v1`. JSON, UTF-8. Mọi yêu cầu kèm `Authorization:
 | Chưa có trên server | `applied`: chèn |
 | Có, `updated_at` gửi lên lớn hơn bản server | `applied`: ghi đè |
 | Có, `updated_at` gửi lên nhỏ hơn hoặc bằng | `stale`: không ghi, trả kèm bản server |
-| Sai dữ liệu (thiếu trường, giờ kết thúc trước giờ bắt đầu, cha không tồn tại) | `rejected` + mã lỗi |
+| Sai dữ liệu (thiếu trường, giờ kết thúc trước giờ bắt đầu, cha không tồn tại) | `rejected` + mã lỗi. Dòng cha chưa có trên server thì mã phải đúng là `parent_missing` (app dựa vào mã này, mục 4.1) |
 
 - Ra: `{ "results": [ { "id", "status", "error"?, "server_row"? } ] }`. Một dòng lỗi không làm hỏng cả lô.
-- Server tự đặt `server_updated_at = now()` và `user_id` theo token. Server bỏ qua giá trị client gửi cho `server_updated_at`, `user_id`, `source`, `external_id` của dòng đã có (hai cột sau chỉ đặt khi tạo; dòng app tạo có `source = app`).
+- Server tự đặt `server_updated_at` (mục 5). Server bỏ qua giá trị client gửi cho `server_updated_at`, `user_id`, `source`, `external_id` của dòng đã có (hai cột sau chỉ đặt khi tạo; dòng app tạo có `source = app`).
 - Bằng nhau thì bản server thắng, để kết quả xác định.
 
 ### 3.2 `GET /sync/v1/pull?table=events&after=<con trỏ>&limit=200`
@@ -77,7 +77,8 @@ Lỗi từng dòng (`rejected`) nằm trong kết quả 200, xem mục 4.
 2. Gửi lô; với từng kết quả:
    - `applied`: đặt `dirty = false` chỉ khi `updated_at` của dòng trong Room chưa đổi so với lúc gửi (người dùng có thể sửa tiếp giữa chừng).
    - `stale`: ghi bản server vào Room, `dirty = false` (bản server mới hơn).
-   - `rejected`: giữ `dirty = true`, đánh dấu lỗi để không gửi lại vô hạn; hiện số dòng lỗi trong Cài đặt. App lưu dấu lỗi ở bảng cục bộ `sync_rejections` (`table_name`, `row_id`, `updated_at`, `error`); dòng không được gửi lại cho tới khi `updated_at` đổi (người dùng sửa lại). Bảng này không đồng bộ.
+   - `rejected`: giữ `dirty = true`, đánh dấu lỗi để không gửi lại vô hạn; hiện số dòng lỗi trong Cài đặt. App lưu dấu lỗi ở bảng cục bộ `sync_rejections` (`table_name`, `row_id`, `updated_at`, `error`); dòng không được gửi lại cho tới khi `updated_at` đổi (người dùng sửa lại). Bảng này không đồng bộ. Ngoại lệ (2026-12-24): dòng có mã `parent_missing` được gửi lại ở mỗi lần đồng bộ, vì khi dòng cha được sửa và lên được thì `updated_at` của dòng con không đổi.
+   - Sự kiện nằm gọn trong một ngày: app cắt giờ kết thúc về `23:59` khi nó tràn sang hôm sau, cả lúc lưu lẫn lúc đẩy (2026-12-24).
 
 ### 4.2 Pull
 
@@ -113,8 +114,8 @@ App chạy offline như hiện nay, không đồng bộ, không báo lỗi. Dòn
 ## 5. Phía agent lịch
 
 - Một lớp kiểm tra dùng chung cho cả hai cửa (kiểu dữ liệu, giờ, khoá ngoại); khác nhau ở quyền: cửa đồng bộ cho sửa/xoá mềm, cửa MCP thì không.
-- Ghi qua MCP (`create_event`, `complete_event`) cũng đặt `updated_at` bằng giờ server và `server_updated_at = now()`, nên app kéo về được như mọi thay đổi khác.
-- Supabase: trigger đặt `server_updated_at = now()` mỗi lần insert/update; index (`server_updated_at`, `id`) cho mỗi bảng đồng bộ; unique (`source`, `external_id`) ở `events`.
+- Ghi qua MCP (`create_event`, `complete_event`) cũng đặt `updated_at` bằng giờ server, trigger đặt `server_updated_at`, nên app kéo về được như mọi thay đổi khác.
+- Supabase: trigger đặt `server_updated_at = clock_timestamp()` mỗi lần insert/update, sau khi giữ một khoá ghi chung (`pg_advisory_xact_lock`) tới lúc commit. Dùng `now()` mà không khoá thì hai lần ghi chồng nhau có thể làm con trỏ pull bỏ sót dòng; index (`server_updated_at`, `id`) cho mỗi bảng đồng bộ; unique (`source`, `external_id`) ở `events`.
 - Không xoá cứng ở giai đoạn đầu. Dọn dòng xoá mềm lâu ngày để sau (cần mọi thiết bị đã kéo về trước khi dọn).
 
 ## 6. Lần đồng bộ đầu và 10 danh mục mặc định
@@ -139,7 +140,7 @@ Agent lịch không có giao diện, nên QR được in ra terminal bằng mộ
 
 1. Chạy lệnh tạo token đồng bộ (tên lệnh chọn khi viết mã). Lệnh gọi agent lịch bằng khoá quản trị, agent lịch sinh token mới, lưu bản băm (không lưu token gốc), trả token về.
 2. Lệnh in mã QR ra terminal. QR chứa `{ "url": "<địa chỉ agent lịch>", "token": "<token đồng bộ>" }`.
-3. Trong Cài đặt của app: "Kết nối đồng bộ" → mở camera quét QR. App gọi `/sync/v1/status` để thử; thành công thì lưu `url` và token vào Keystore, chạy lần đồng bộ đầu.
+3. Trong Cài đặt của app: "Kết nối đồng bộ" → mở camera quét QR. App gọi `/sync/v1/status` để thử; thành công thì lưu `url` và token vào Keystore, đánh dấu mọi dòng cần gửi lại (database phía server có thể đã làm mới; dòng server đã có thì trả `stale`, vô hại), chạy lần đồng bộ đầu.
 4. Tạo token mới thì token cũ hết hiệu lực ngay (chỉ một token đồng bộ còn sống). Mất máy hoặc lộ token: chạy lại lệnh, quét trên máy mới; máy cũ nhận 401.
 
 Giới hạn:
@@ -150,7 +151,7 @@ Giới hạn:
 ### 8.2 Quy tắc chung
 
 - Token đồng bộ riêng cho app, khác token MCP của agent chính (doc 12 mục 5). Token đồng bộ chỉ gọi được `/sync/*`; token MCP không gọi được `/sync/*`.
-- Server suy ra `user_id` từ token, không tin `user_id` client gửi.
+- Giai đoạn đầu không có `user_id` (doc 13 mục 2); sau này thêm thì suy ra từ token, không tin giá trị client gửi.
 - App lưu token bằng Keystore hoặc EncryptedSharedPreferences, không để trong `BuildConfig`, không vào git. Thu hồi: đổi token phía server, app nhận 401.
 - Chỉ HTTPS. Giới hạn tốc độ theo token.
 - Bản release không log nội dung lịch hay token ra Logcat; log đồng bộ chỉ có số dòng đẩy, kéo, xung đột, lỗi.
@@ -194,4 +195,4 @@ File đó viết trước D-08 (07/11), cho app nối thẳng Supabase. So với
 - [ ] Đẩy tức thì (Realtime/FCM) cho sự kiện gấp: hoãn, quay lại nếu chậm 15 phút gây trễ chuông thật.
 - [ ] Dọn dòng xoá mềm lâu ngày.
 - [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, doc 13 mục 3.1).
-- [ ] `user_id` (theo doc 13).
+- [x] `user_id`: chưa tạo cột ở giai đoạn đầu (theo doc 13, 2026-12-24).

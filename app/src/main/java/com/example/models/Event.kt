@@ -148,7 +148,7 @@ data class Event(
     val isCompleted: Boolean = false,
     val reminderNote: String = "",
     val hasReminder: Boolean = false,
-    val reminderTimeOffsetMins: Int = 15,
+    val reminderTimeOffsetMins: Int = DEFAULT_REMINDER_OFFSET_MINS,
     val isImportant: Boolean = false,
     /** Nguồn sự kiện (cột `source`): `app` nếu tạo trong app; `gmail`, `slack`... nếu agent ghi từ nguồn ngoài. */
     val source: String = SOURCE_APP
@@ -162,6 +162,7 @@ data class Event(
 }
 
 const val SOURCE_APP = "app"
+const val DEFAULT_REMINDER_OFFSET_MINS = 15
 
 fun sourceLabelOf(source: String): String? = when (source.trim().lowercase()) {
     "", SOURCE_APP -> null

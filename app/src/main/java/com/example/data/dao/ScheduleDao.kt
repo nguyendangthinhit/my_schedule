@@ -4,6 +4,7 @@ import androidx.room.*
 import com.example.data.entities.*
 import kotlinx.coroutines.flow.Flow
 
+/** Mọi lệnh UPDATE đặt `updated_at` lớn hơn bản đang có, kể cả khi đồng hồ máy chậm (xem [com.example.data.stampAfter]). */
 @Dao
 internal interface ScheduleDao {
     // ==========================================
@@ -33,7 +34,7 @@ internal interface ScheduleDao {
     @Update
     suspend fun updateBoard(board: BoardEntity)
 
-    @Query("UPDATE boards SET deleted_at = :now, dirty = 1, updated_at = :now WHERE id = :boardId")
+    @Query("UPDATE boards SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE id = :boardId")
     suspend fun softDeleteBoard(boardId: String, now: Long)
 
     @Query("SELECT * FROM boards WHERE dirty = 1")
@@ -96,13 +97,13 @@ internal interface ScheduleDao {
     @Update
     suspend fun updateEvent(event: EventEntity)
 
-    @Query("UPDATE events SET deleted_at = :now, dirty = 1, updated_at = :now WHERE id = :eventId")
+    @Query("UPDATE events SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE id = :eventId")
     suspend fun softDeleteEvent(eventId: String, now: Long)
 
-    @Query("UPDATE events SET deleted_at = :now, dirty = 1, updated_at = :now WHERE board_id = :boardId AND deleted_at IS NULL")
+    @Query("UPDATE events SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE board_id = :boardId AND deleted_at IS NULL")
     suspend fun softDeleteEventsByBoard(boardId: String, now: Long)
 
-    @Query("UPDATE events SET board_id = :newBoardId, dirty = 1, updated_at = :updatedAt WHERE board_id = :oldBoardId AND deleted_at IS NULL")
+    @Query("UPDATE events SET board_id = :newBoardId, dirty = 1, updated_at = MAX(:updatedAt, updated_at + 1) WHERE board_id = :oldBoardId AND deleted_at IS NULL")
     suspend fun migrateEventsToNewBoard(oldBoardId: String, newBoardId: String, updatedAt: Long)
 
     @Query("SELECT * FROM events WHERE dirty = 1")
@@ -134,6 +135,9 @@ internal interface ScheduleDao {
     """)
     suspend fun getActiveRemindersWithEvents(): List<ReminderEntity>
 
+    @Query("SELECT * FROM reminders WHERE deleted_at IS NULL")
+    fun getAllReminders(): Flow<List<ReminderEntity>>
+
     @Query("SELECT * FROM reminders WHERE event_id = :eventId AND remind_before_minutes = :remindBeforeMinutes LIMIT 1")
     suspend fun getReminderIncludeDeleted(eventId: String, remindBeforeMinutes: Int): ReminderEntity?
 
@@ -143,14 +147,14 @@ internal interface ScheduleDao {
     @Update
     suspend fun updateReminder(reminder: ReminderEntity)
 
-    @Query("UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = :now WHERE id = :reminderId")
+    @Query("UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE id = :reminderId")
     suspend fun softDeleteReminder(reminderId: String, now: Long)
 
-    @Query("UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = :now WHERE event_id = :eventId AND deleted_at IS NULL")
+    @Query("UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE event_id = :eventId AND deleted_at IS NULL")
     suspend fun softDeleteRemindersForEvent(eventId: String, now: Long)
 
     @Query("""
-        UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = :now 
+        UPDATE reminders SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) 
         WHERE event_id IN (SELECT id FROM events WHERE board_id = :boardId) AND deleted_at IS NULL
     """)
     suspend fun softDeleteRemindersByBoard(boardId: String, now: Long)
@@ -204,14 +208,14 @@ internal interface ScheduleDao {
     @Update
     suspend fun updateCompletion(completion: EventCompletionEntity)
 
-    @Query("UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = :now WHERE id = :completionId")
+    @Query("UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE id = :completionId")
     suspend fun softDeleteCompletion(completionId: String, now: Long)
 
-    @Query("UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = :now WHERE event_id = :eventId AND deleted_at IS NULL")
+    @Query("UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE event_id = :eventId AND deleted_at IS NULL")
     suspend fun softDeleteCompletionsForEvent(eventId: String, now: Long)
 
     @Query("""
-        UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = :now 
+        UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) 
         WHERE event_id IN (SELECT id FROM events WHERE board_id = :boardId) AND deleted_at IS NULL
     """)
     suspend fun softDeleteCompletionsByBoard(boardId: String, now: Long)
