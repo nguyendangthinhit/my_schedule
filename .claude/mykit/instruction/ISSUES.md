@@ -37,6 +37,7 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 - Chỉ có test cho migration, xóa mềm, chuỗi AI, parse dán. 3 file test mẫu template. Không CI. `androidTest` chưa rà. Thay đổi AI chưa test trên máy thật.
 
 ### Tồn đọng nhỏ
+- Giao diện tối: thẻ "Gợi ý cho tuần tới" ở Weekly Review nền trắng cố định nhưng chữ theo theme, tiêu đề gần như không thấy (`AIWeeklyReviewScreen.kt:563`, thấy trên Samsung 2026-12-27). Các thẻ dùng nền sáng cố định khác cùng file (dòng 371, 419, 474) chưa rà.
 - Hai thư mục `viewmodel/` và `viewmodels/`.
 - File UI vượt xa 200 dòng (`CalendarScreen.kt` 2891, `AIStudyPlannerScreen.kt` 2341).
 - Tên cột `boards` camelCase lệch snake_case.

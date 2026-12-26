@@ -18,7 +18,7 @@
 | `util/BootReceiverTest.kt` | `BootReceiver` (Robolectric): manifest đăng ký đủ 4 action + quyền `RECEIVE_BOOT_COMPLETED`; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room |
 | `viewmodel/ParseAiResponseWarningsTest.kt` | Parse trả lời AI (Robolectric): thiếu/sai tên, ngày, giờ thì có cảnh báo thay vì im lặng; AI trả lời không có lịch thì app không bịa lịch mẫu |
 | `ExampleRobolectricTest`, `ExampleUnitTest`, `GreetingScreenshotTest` | Mẫu của template, không kiểm tra nghiệp vụ |
-`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-26: 140 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
+`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-26: 142 test trong mã nguồn, 0 lỗi (lần chạy đầu gặp lỗi ngắt quãng dưới đây, chạy lại thì qua). Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
 
 ## 2. Tester và user thật
 - Tester (nhà phát triển): chạy test tự động + kịch bản dưới đây trên emulator/điện thoại thật qua adb.
@@ -46,8 +46,8 @@
 9. Mất mạng → `answerDirectLocally` vẫn trả lời.
 9b. Nút copy dưới bong bóng chat của cả người dùng ("Đã sao chép tin nhắn") và AI ("Đã sao chép phản hồi").
 9c. Nếu AI trả câu cụt rồi im: chạy `adb logcat -d -s AIChat:*`, xem dòng `Gemini finishReason=..., parts=..., len=...` (code ghép mọi part, bỏ part `thought`). Kiểm tra thêm với provider Groq vì định dạng trả lời có thể khác.
-9d. Study Planner, Weekly Review khi tắt mạng hoặc key sai → khung báo màu đỏ nêu lý do, nội dung ghi rõ do app soạn; bật lại mạng, bấm làm mới → khung báo mất. Mất mạng: đạt trên Samsung 2026-12-26.
-9e. Mã hoá key AI: máy đang có key từ bản cũ, cài đè bản mới, mở app → chat AI vẫn chạy, không phải nhập lại key; tắt hẳn app mở lại vẫn còn key; `gemini_ai_prefs.xml` không còn mục `custom_*_api_keys`. Samsung đạt 2026-12-26 (Gemini); Redmi chưa thử.
+9d. Study Planner, Weekly Review khi tắt mạng hoặc key sai → khung báo màu đỏ nêu lý do, nội dung ghi rõ do app soạn; bật lại mạng, bấm làm mới → khung báo mất. Đạt trên Samsung: mất mạng 2026-12-26, key sai 2026-12-27 (gồm cả ô hỏi thêm của Weekly Review).
+9e. Mã hoá key AI: máy đang có key từ bản cũ, cài đè bản mới, mở app → chat AI vẫn chạy, không phải nhập lại key; tắt hẳn app mở lại vẫn còn key; `gemini_ai_prefs.xml` không còn mục `custom_*_api_keys`. Samsung đạt 2026-12-26 (Gemini), 2026-12-27 (Groq); Redmi chưa thử.
 
 **Nhắc việc và widget**
 10. Nhắc trước N phút đúng giờ (thông báo và chuông); nút "thử thông báo" hoạt động.
@@ -62,7 +62,7 @@
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
 16. Nâng app từ v7 lên v8 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (119 sự kiện, 10 danh mục, 66 nhắc, 55 hoàn thành, trước và sau như nhau; thêm `ai_conversations`, `ai_chat_messages`). Bản DB trước khi cài ở scratchpad phiên.
 17. Lịch sử chat AI: chat vài câu, vuốt tắt app, mở lại → cuộc chat còn; tạo cuộc chat mới, mở lại cuộc cũ, xoá cuộc chat; hỏi lại điều đã nói hơn 10 tin trước mà AI vẫn nhớ.
-16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services). Màn quét đứng dọc: user xác nhận trên Samsung 2026-12-11.
+16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Quét QR ghép app agent → báo "Đây là mã của app agent, không phải mã đồng bộ lịch" (mới có unit test, chưa quét thật). Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services). Màn quét đứng dọc: user xác nhận trên Samsung 2026-12-11.
 17. "Đồng bộ ngay", "Kiểm tra kết nối", dòng trạng thái lần cuối, số dòng chờ đẩy / bị từ chối; đồng hồ máy lệch > 2 phút → cảnh báo đỏ.
 
 ## 5. Môi trường và dữ liệu test
