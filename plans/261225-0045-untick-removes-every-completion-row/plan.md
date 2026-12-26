@@ -1,6 +1,6 @@
 ---
 title: Bỏ đánh dấu hoàn thành phải xoá mọi dòng hoàn thành của ngày đó
-status: chưa làm
+status: xong 2026-12-26
 created: 2026-12-25
 tags: [sync, completion]
 ---
@@ -34,8 +34,8 @@ Không cần đổi schema Room, migration hay API đồng bộ. Không thêm r�
 
 ## Đạt khi
 
-- [ ] Test: hai dòng còn sống cùng sự kiện và ngày, bỏ đánh dấu bằng `setCompletion` → cả hai có `deleted_at`, `dirty = 1`, `updated_at` tăng. Test này phải trượt trên mã cũ.
-- [ ] Test tương tự với `toggleCompletion`.
-- [ ] Test: một dòng đã xoá và một dòng còn sống, đánh dấu lại → vẫn chỉ một dòng còn sống.
-- [ ] Dòng hoàn thành của ngày khác không bị đụng tới.
-- [ ] Toàn bộ `testDebugUnitTest` qua.
+- [x] Test: hai dòng còn sống cùng sự kiện và ngày, bỏ đánh dấu bằng `setCompletion` → cả hai có `deleted_at`, `dirty = 1`, `updated_at` tăng. Test này phải trượt trên mã cũ.
+- [x] Test tương tự với `toggleCompletion`.
+- [x] Test: một dòng đã xoá và một dòng còn sống, đánh dấu lại → vẫn chỉ một dòng còn sống.
+- [x] Dòng hoàn thành của ngày khác không bị đụng tới.
+- [x] Toàn bộ `testDebugUnitTest` qua.

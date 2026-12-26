@@ -2,14 +2,14 @@
 
 > Ảnh chụp "dự án đang ở đâu". Tiến độ task: `TASK_STATE.md`. Cấu trúc code: `CODEBASE_OVERVIEW.md`. Lý do quyết định: `DECISIONS.md`. Vấn đề tồn tại: `ISSUES.md`.
 
-_Cập nhật: 2026-12-12_
+_Cập nhật: 2026-12-26_
 
 Mô hình hiện tại: app Android một người dùng/thiết bị, dữ liệu trong Room, gọi AI/thời tiết trực tiếp từ app.
 Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần con phía thiết bị của hệ thống Agent** (repo chính ở `D:\py\git\Agent`). Lịch do agent chính ghi qua MCP vào agent lịch (Supabase); app kéo về Room và đẩy thay đổi của người dùng lên qua API đồng bộ của agent lịch. App không nối thẳng Supabase, không mở cổng. Phần này theo `docs/agent-chinh/` là chuẩn. Từ 2026-12-12 (D-25/D-26 ở repo `Agent`): agent chính bỏ Zalo, kênh từ xa là app agent Android riêng qua relay Cloudflare; không ảnh hưởng đồng bộ lịch của app này ([DECISIONS](DECISIONS.md)).
 
 ## 1. Dự án
 - My Schedule: quản lý lịch cá nhân + trợ lý AI + widget. Chưa phát hành (`versionCode 1`).
-- Giai đoạn: viết lại app theo vai trò agent con. Room v7 theo doc 13 xong; code đồng bộ phía app xong (chưa có màn kết nối, chưa có server agent lịch để chạy thật).
+- Giai đoạn: viết lại app theo vai trò agent con. Room v7 theo doc 13 xong; code đồng bộ phía app xong (có màn quét QR; agent lịch chưa deploy nên chưa chạy thật).
 - Môi trường chạy: emulator `emulator-5554`, điện thoại thật `RF8R6009JNY` qua adb (đã cài và chạy bản mới nhất 2026-11-20; cách làm: `docs/deployment.md` mục 2).
 
 ## 2. Hạ tầng và tích hợp
@@ -18,9 +18,9 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 | Room | v8, migration 2→…→6 tay, 6→7 và 7→8 AutoMigration; test migration 3→4, 4→5, 5→6, 6→7, 7→8; không còn destructive migration |
 | Gemini / Groq | Tích hợp, failover và xoay key có code; Groq mặc định `gpt-oss-120b` |
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
-| Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) chưa có server nên chưa chạy thật |
+| Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) đã có code nhưng chưa deploy nên chưa chạy thật |
 | CI | Không có |
-| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-12: 84 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
+| Test tự động | 9 file unit test nghiệp vụ; chạy 2026-12-26: 106 test, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).

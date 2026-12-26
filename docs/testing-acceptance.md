@@ -15,7 +15,7 @@
 | `util/BootReceiverTest.kt` | `BootReceiver` (Robolectric): manifest đăng ký đủ 4 action + quyền `RECEIVE_BOOT_COMPLETED`; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room |
 | `viewmodel/ParseAiResponseWarningsTest.kt` | Parse trả lời AI (Robolectric): thiếu/sai tên, ngày, giờ thì có cảnh báo thay vì im lặng; AI trả lời không có lịch thì app không bịa lịch mẫu |
 | `ExampleRobolectricTest`, `ExampleUnitTest`, `GreetingScreenshotTest` | Mẫu của template, không kiểm tra nghiệp vụ |
-`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-11-21: 48 test, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
+`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-26: 106 test, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
 
 ## 2. Tester và user thật
 - Tester (nhà phát triển): chạy test tự động + kịch bản dưới đây trên emulator/điện thoại thật qua adb.

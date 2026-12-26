@@ -63,7 +63,7 @@ Bản gốc nằm ở repo `Agent`. **Không sửa các file này ở dự án a
 
 ### Việc chưa có đặc tả (đừng tự bịa)
 
-- **API đồng bộ của agent lịch** (đường dẫn, định dạng đẩy/kéo, xác thực): doc `calendar-sync-my-schedule.md` **chưa viết**. Chưa viết code đồng bộ khi chưa có doc này. Nếu thiếu thông tin để làm một task, hỏi user.
+- **API đồng bộ của agent lịch** (đường dẫn, định dạng đẩy/kéo, xác thực): **đã có đặc tả** ở `docs/agent-chinh/calendar-sync-my-schedule.md` (duyệt 2026-11-23), code đồng bộ trong `sync/` làm theo doc này. Điều gì doc chưa nói thì hỏi user, không tự bịa.
 - Còn mở trong doc 13: quy ước múi giờ, cách lưu cảnh báo trùng, giữ `user_id` ngay từ đầu hay không. Doc 12 chưa liệt kê `description`, `is_all_day`, `is_important` trong công cụ.
 - Sự kiện lặp (`repeat_rule`, `repeat_days`, `repeat_end_date`) và `completed_at`, `has_reminder` của `events`, `is_triggered`/`notification_id` của `reminders` **hoãn khỏi đích giai đoạn đầu** (doc 13 mục 3.6). Chưa xoá khỏi app khi chưa có task rõ.
 

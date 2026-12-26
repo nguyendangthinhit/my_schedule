@@ -1,12 +1,25 @@
 # TASK_STATE
 
 ## Current task
+**14. Chuông của việc đã xong/đã xoá vẫn kêu** — code xong 2026-12-26 (user yêu cầu).
+- `NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets` nay huỷ chuông của mọi sự kiện đã xoá, đã hoàn thành, đã tắt nhắc hoặc thuộc danh mục đã xoá (`ScheduleDao.getEventIdsWithoutReminder`); sự kiện bị dời về trước thì huỷ chuông ở giờ cũ; có `Mutex` để các lượt không chạy chồng.
+- Tick, xoá sự kiện, xoá danh mục trong app và tick từ widget đều gọi hàm này. Các hàm đó trong `ScheduleViewModel` bắt buộc có `context` để không bị quên.
+- Nút "Hoàn thành" ở `ImportantEventActivity` nay luôn đặt là xong (trước đây đảo trạng thái, việc đã tick có thể bị bỏ tick).
+- Kiểm chứng: `util/ReminderCancelTest.kt` 8 test (6 test trượt trên mã trước khi sửa); 106 test qua. Samsung: tick huỷ chuông, bỏ tick đặt lại, tick nhanh 5 lần vẫn đúng, xoá thì huỷ.
+- Chưa kiểm chứng: widget trên máy thật (máy không đặt widget nào của app); nút "Hoàn thành" ở màn sự kiện quan trọng; hành vi trên Redmi.
+
+**13. Bỏ tick hoàn thành phải xoá mọi dòng của ngày đó** — code xong 2026-12-26 (user yêu cầu). Plan: `plans/261225-0045-untick-removes-every-completion-row/plan.md`.
+- `ScheduleDao.softDeleteCompletionsOnDate` xoá mềm mọi dòng của ngày, đóng dấu lại cả dòng đã xoá (review tìm ra: agent có thể vừa làm sống dòng đó trên server mà app chưa kéo về); `getCompletionIncludeDeleted` ưu tiên dòng đang tick, rồi dòng chưa xoá (gồm cả dòng bỏ tick từ trước Room v4 không có `deleted_at`). `EventRepository.toggleCompletion` nay gọi `setCompletion`.
+- Bỏ tick một ngày chưa có dòng nào thì không ghi gì (trước đây tạo một dòng đã xoá, vô ích).
+- Kiểm chứng: 4 test mới trượt trên mã cũ, 1 test cho ca review tìm ra trượt trên bản sửa đầu, nay đều qua; 98 test qua; `assembleDebug` qua. Cài đè lên Samsung 2026-12-26, thử bằng một sự kiện tạm: tick/bỏ tick nhiều lần chỉ dùng một dòng hoàn thành, Thống kê về 0.
+- Chưa kiểm chứng trên máy: ca hai dòng trùng và ca dòng đã xoá (cần agent lịch thật, mới có unit test); widget (máy không đặt widget nào của app).
+
 **12. Sửa app trước khi nối với agent lịch** — code xong 2026-12-24 (user yêu cầu từ repo `Agent`, sửa ở bản clone ổ D). Plan: `plans/261224-1720-fix-sync-before-calendar-agent/plan.md`.
 - Sự kiện từ 23 giờ trở đi lưu `end_time` nhỏ hơn `start_time` (23:30-00:30) nên agent lịch sẽ từ chối. Nay cắt về `23:59` lúc lưu và lúc đẩy (`util/EventTimeRules.kt`).
 - Mốc nhắc, dấu hoàn thành bị từ chối vì thiếu dòng cha thì kẹt mãi. Nay dòng có mã `parent_missing` được gửi lại mỗi lần đồng bộ (`SyncDao.clearParentMissingRejections`).
 - Review tìm thêm lỗi có từ trước, đã sửa: bấm hoàn thành/sửa sự kiện làm mốc nhắc về 15 phút; đồng hồ máy chậm thì sửa/xoá bị hoàn tác; quét QR nay gửi lại toàn bộ lịch; dấu hoàn thành đã bỏ tick từ trước v4; lỗi SQLite tạm thời làm mất dòng kéo về.
 - Kiểm chứng: 7 test mới trượt trên mã cũ, qua trên mã mới; toàn bộ `testDebugUnitTest` qua (93 test trong mã nguồn). Chưa cài lên máy.
-- Bản ổ C chưa có thay đổi này; ở đó có 1 commit chưa đẩy (`514786f`) nên cần gộp khi kéo về.
+- Bản ổ C đã gộp 2026-12-26 (merge `fff1656`, gồm cả commit `514786f`); 93 test qua trên bản gộp (kết quả từ build cache của Gradle).
 
 **11. Sự kiện từ nguồn ngoài (Gmail...)** — code xong 2026-12-12. User hỏi đọc Gmail trong app; chọn **giữ thiết kế**: đọc Gmail là việc của Calendar_Asisstant ở repo `Agent` (hoãn), app chỉ nhận lịch qua đồng bộ.
 - App: `Event.source` + `sourceLabelOf` (`models/Event.kt`); danh sách sự kiện ở Home hiện "Từ Gmail"/"Từ Slack"... khi `source` khác `app`.
@@ -62,14 +75,14 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 ## Verification and blockers
 - Kiểm chứng 2026-11-21: `testDebugUnitTest` 46 test, 0 lỗi; `assembleDebug`, `installDebug` qua; app chạy trên `RF8R6009JNY`; user test tay đạt cả 3 task. Kết quả test tay do user báo, chưa có log chi tiết từng ca.
 - Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng `FileSystemAlreadyExistsException`; chạy lại thì pass (ISSUES.md).
-- Doc đồng bộ `calendar-sync-my-schedule.md` đã có và đã duyệt (2026-11-23) ở repo chính `D:\py\git\Agent\docs/`, nhưng **chưa copy vào `docs/agent-chinh/`** (kiểm 2026-12-11). `system-architecture.md`, `glossary-and-decisions.md` ở đây cũng cũ hơn bản gốc (D-20, D-23). Blocker còn lại: agent lịch chưa có code (Pha 3 repo chính, chưa bắt đầu).
+- Doc đồng bộ `calendar-sync-my-schedule.md` đã có và đã duyệt (2026-11-23) ở repo chính `D:\py\git\Agent\docs/`, đã copy vào `docs/agent-chinh/`. Kiểm 2026-12-26: cả 6 file ở đó giống bản gốc (repo `Agent`, commit `c7742db`). Blocker còn lại: agent lịch đã có code nhưng chưa deploy lên Supabase/Cloudflare (chờ user, `TASK_STATE.md` của repo `Agent`).
 - Đã commit + push 2026-12-11 (`eb5235f`..`37f1be4`).
 
 ## Remaining
 | Mục | Việc | Ghi chú |
 |---|---|---|
 | Chuông sau khi khởi động lại máy | Code xong (task 4); còn test khởi động lại trên Samsung và Redmi | Cần user |
-| Còn mở ở repo chính | `user_id` (doc 13, 14); cách lưu cảnh báo trùng giờ (doc 13) | Doc 12/13/14 đã ghi D-24 (commit `ce28685`, 2026-12-11), mục báo cập nhật doc đã xong |
+| Nối agent lịch thật | Cài bản app mới, sao lưu lịch cũ, quét QR, chạy nghiệm thu doc 14 mục 10 | Chờ agent lịch deploy |
 | Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
 
 ## Source of truth

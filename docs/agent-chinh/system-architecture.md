@@ -44,7 +44,7 @@ Mặc định Python cho lõi. Cổng Go đã bỏ cùng Zalo (D-25); hiện kh�
 | Lớp bọc agent code (`codex exec`) | Python | Tiến trình con, timeout, huỷ làm được bằng asyncio; tách sang Go không có lợi |
 | Relay | TypeScript (Cloudflare Workers, Durable Object) | Hạ tầng Cloudflare, code dự kiến ở `relay-worker/` (chưa có mã; D-25, D-26) |
 | App agent | Kotlin (Android) | App riêng của agent, không liên quan `my_schedule` (D-25) |
-| Agent lịch | Chưa chốt | Chọn cùng nền tảng chạy (doc 20) |
+| Agent lịch | TypeScript (Cloudflare Workers) | Worker riêng, tách khỏi relay; chưa có mã (D-32) |
 | Agent bộ nhớ (phạm vi 2) | Python | Phải so với Mem0, Graphiti (thư viện Python) |
 
 Quy tắc khi gặp phần mới: viết Python; chỉ chuyển sang Go khi thư viện cần dùng chỉ có ở Go, hoặc đo được Python không đủ (hiệu năng, bộ nhớ), và ghi lý do vào `DECISIONS.md`.
@@ -52,7 +52,7 @@ Quy tắc khi gặp phần mới: viết Python; chỉ chuyển sang Go khi thư
 ### Relay và app (D-25, D-26)
 
 - Relay (`relay-worker/`, chưa có mã): Worker Cloudflare và một Durable Object. Chỉ chuyển khung JSON giữa app và lõi; không lưu, không xếp hàng tin, không hiểu nội dung lệnh. Kiểm token trước khi nâng cấp WebSocket.
-- Lõi mở kết nối WSS ra relay (`/v1/laptop`), không nhận kết nối vào. Đứt mạng thì tự nối lại, chờ tăng dần tới tối đa 60 giây.
+- Lõi mở kết nối WSS ra relay (`/v1/laptop`), không nhận kết nối vào. Đứt mạng thì tự nối lại, chờ tăng dần tới tối đa 30 giây.
 - Không có logic trên relay hay app: xác thực người gửi, định tuyến, duyệt đều ở lõi Python. App (`agent-app/`) chỉ hiện và gửi lệnh.
 - Laptop tắt thì app báo offline. Hợp đồng khung và giao nhận ở `app-channel.md`.
 
@@ -82,7 +82,7 @@ Mỗi ranh giới là một điểm thay được mà không sửa phần còn l
 |---|---|---|---|
 | Kênh | Giao diện kênh (nhận tin, gửi tin); 2 cài đặt: web và app | Trình duyệt localhost; app Android qua relay (WSS) | `app-channel.md` (nháp); bản Zalo cũ ở `zalo_cu/docs/zalo-channel.md` |
 | Model | Client OpenAI-compatible | 9router | `model-gateway-9router.md` (đã duyệt) |
-| Công cụ code | Lớp bọc CLI | `codex` (D-20) | `code-agent-invocation-contract.md` (chưa viết) |
+| Công cụ code | Lớp bọc CLI | `codex` (D-20) | `code-agent-invocation-contract.md` |
 | Công cụ lịch | Client MCP | Agent lịch | `calendar-agent-mcp-tools.md` (nháp) |
 
 ## 4. Luồng chính
@@ -124,12 +124,12 @@ Log job có cấu trúc (mã job, dự án, task, thời điểm, kết quả, c
 ## 8. Việc còn mở
 
 - [x] my_schedule đồng bộ qua API của agent lịch, không nối thẳng Supabase (chốt 2026-11-07, ISS-001).
-- [x] Agent lịch là dịch vụ chạy trên mạng, không chạy trên máy cá nhân (chốt 2026-11-07, ISS-002). Nền tảng cụ thể (Vercel hay khác) chọn khi làm doc `deployment-and-operations.md`.
+- [x] Agent lịch là dịch vụ chạy trên mạng, không chạy trên máy cá nhân (chốt 2026-11-07, ISS-002). Nền tảng: Cloudflare Workers (chốt 2026-12-23, D-32).
 - [x] Giao diện chính là web localhost; Zalo chỉ là kênh chat từ xa (chốt 2026-11-17, D-14; 2026-12-12 D-25: kênh từ xa là app qua relay).
 - [x] Job và log: SQLite cục bộ trên laptop (chốt 2026-11-17, D-15).
 - [ ] Calendar_Asisstant: hoãn, chưa động đến (ISS-003). Làm lại sau khi 3 khối đầu chạy được.
 - [x] Ngôn ngữ: Python làm lõi; phần mới mặc định Python (chốt 2026-11-17, D-16; cổng Go đã bỏ 2026-12-12, D-25).
-- [ ] Ngôn ngữ agent lịch: chọn cùng nền tảng chạy.
+- [x] Ngôn ngữ agent lịch: TypeScript trên Cloudflare Workers (chốt 2026-12-23, D-32).
 - [x] Chat trên web và trên app tách biệt, không liên quan nhau (chốt 2026-11-17, D-17; áp cho app 2026-12-12, D-26).
 - [x] Bảng job trên web hiện mọi job; duyệt ở cả web và app (D-23, D-25, D-26); hành động không cần duyệt vẫn bị bọc harness (chốt 2026-11-17, D-18).
 - [x] Agent code chỉ dùng Codex (D-20, 2026-11-24).

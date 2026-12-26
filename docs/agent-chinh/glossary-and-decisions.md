@@ -67,7 +67,7 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-08 | 04/11, chốt lại 07/11 | my_schedule và Calendar_Asisstant chỉ gặp nhau qua agent lịch. 07/11: my_schedule đồng bộ qua API của agent lịch, không nối thẳng Supabase (ISS-001); RLS/trigger phía DB để sau | `calendar-sync-my-schedule.md` (nháp) |
 | D-09 | 04/11 | `events` thêm `source` và `external_id` | `calendar-data-model.md` (chưa viết) |
 | D-10 | 05/11 | Bộ doc riêng 24 loại cho dự án agent thay bộ 11 loại; viết từng doc, doc cần nghĩ thì dừng và ghi câu hỏi mở; hoãn bước 2 đến 4 của setup bộ kit | `doc-map.md` |
-| D-11 | 07/11 | Agent lịch chạy như dịch vụ trên mạng, không đặt trên máy cá nhân, để điện thoại đồng bộ khi máy tắt. Nền tảng chưa chọn (ISS-002) | `deployment-and-operations.md` (chưa viết) |
+| D-11 | 07/11 | Agent lịch chạy như dịch vụ trên mạng, không đặt trên máy cá nhân, để điện thoại đồng bộ khi máy tắt. Nền tảng: Cloudflare Workers (D-32, 23/12) | `deployment-and-operations.md` (chưa viết) |
 | D-12 | 07/11 | Giai đoạn đầu chỉ làm 3 khối: agent lịch (mức đơn giản), agent code, agent chính. Calendar_Asisstant hoãn, chưa sửa, chưa nối (ISS-003) | `development-roadmap.md` |
 | D-13 | 07/11 | Chốt thứ tự các pha lộ trình (Pha 0 spike, 1 agent chính, 2 agent code, 3 agent lịch, 4 ghép, 5 đánh giá); Pha 3 độc lập, được phép làm song song. Số tuần và cổng nghiệm thu chi tiết vẫn mở | `development-roadmap.md` |
 | D-14 | 17/11 | Agent chính là bộ điều phối chạy local trên laptop, giao diện chính là web ở `127.0.0.1` (chat, job, duyệt). Zalo chỉ là kênh chat từ xa khi chủ ra ngoài (laptop vẫn bật), làm được cùng việc như chat trên web; Za-go chỉ là adapter. Thay mục "giao diện web riêng" trong danh sách ngoài phạm vi [D-25 (2026-12-12): phần Zalo đã bỏ; kênh từ xa là app qua relay] | `system-architecture.md`, `web-interface.md` (chưa viết) |
@@ -88,11 +88,12 @@ Chưa chốt, đã có đề xuất hoặc đang chờ thông tin. Chi tiết v�
 
 | Chủ đề | Đề xuất / tình trạng | Chờ |
 |---|---|---|
-| Ngôn ngữ agent lịch | Chọn cùng nền tảng chạy | Doc 20 |
+| Chặn đọc file bí mật trong job | Đã có 2026-12-24: permission profile + sandbox MXC (D-33) | Doc 16, 17 |
+| Ngôn ngữ agent lịch | Đã chốt 2026-12-23: TypeScript (D-32) | Doc 20 |
 | Codex | Chốt 2026-11-25: tài khoản ChatGPT chủ đã đăng nhập sẵn | Kiểm khi code xong và chạy thử thật |
 | Bảo mật relay (ngoài token) | Làm sau, theo chốt của user (D-25) | User |
 | Model cho agent chính | Chọn sau khi mua API; cần hỗ trợ gọi công cụ | User |
 | Tin gửi lúc agent tắt | Đã chốt D-26: relay không lưu, app báo offline | — |
-| Nền tảng chạy agent lịch | Vercel là ứng viên | Doc 20 |
+| Nền tảng chạy agent lịch | Đã chốt 2026-12-23: Cloudflare Workers, Worker riêng (D-32) | Doc 20 |
 | Số tuần và cổng nghiệm thu lộ trình | | Doc 4 |
 | Calendar_Asisstant | Đổi đích ghi sang agent lịch, thêm `source`/`external_id` | Sau khi 3 khối đầu chạy (ISS-003) |

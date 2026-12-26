@@ -87,6 +87,8 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 - Client MCP nằm sau giao diện công cụ lịch (ranh giới ở `system-architecture.md` mục 3).
 - Lệnh `/lich` đi thẳng bằng luật; tin tự nhiên để model chọn công cụ. Hành động ghi vẫn dừng chờ duyệt: nút trên web hoặc app, hoặc `/duyet <mã>` trong chat app (D-23, D-25; xem `job-queue-and-logging.md`).
 - Khi agent lịch không phản hồi: báo lỗi về kênh gốc, không đoán kết quả.
+- Đã có mã 2026-12-25: `agent-core/agent_core/calendar_client.py`, lệnh `/lich` (`command-routing.md` mục 7). Mỗi lần gọi là một `POST /mcp` với JSON-RPC, nhận câu trả lời dạng JSON hoặc SSE. Công cụ đọc dùng token `mcp_read`, công cụ ghi dùng `mcp_write`. Công cụ ghi mất câu trả lời thì thử lại một lần; `create_event` luôn kèm `external_id` nên không nhân đôi.
+- Model chọn công cụ từ tin tự nhiên: có mã 2026-12-25 (`calendar_chat.py`, `command-routing.md` mục 8). Model không thấy kết quả công cụ; lõi viết câu trả lời.
 
 ## 7. Việc còn mở
 
