@@ -1,13 +1,20 @@
 # TASK_STATE
 
 ## Current task
+**16. Study Planner, Weekly Review báo lý do khi AI lỗi** — xong 2026-12-26 (user yêu cầu).
+- `AiErrorClassifier.describeOutsideChat/missingKey/unreadableReply` nêu lý do; `ui/components/AiErrorNotice.kt` hiện khung báo và nói rõ nội dung không phải của AI. Tiêu đề màn và ghi chú của sự kiện thêm vào lịch cũng không còn ghi "do AI" khi AI lỗi.
+- Weekly Review: ô hỏi thêm cũng báo lý do; AI trả JSON rỗng/sai cấu trúc tính là lỗi; làm mới bị lỗi thì giữ bản AI lần trước; mở màn không còn gọi AI hai lần cùng lúc.
+- Kiểm chứng: `viewmodel/AiFallbackReasonTest.kt` 14 test. Samsung 2026-12-26: Weekly Review có mạng, làm mới khi mất mạng, mở app khi mất mạng; Study Planner khi mất mạng: đều báo đúng.
+- Chưa kiểm chứng trên máy: key sai, quá tải, ô hỏi thêm (mới có unit test).
+- Giới hạn: Weekly Review chỉ dùng Gemini, người chỉ có key Groq sẽ thấy "Chưa có Gemini API Key". Study Planner chọn Groq mà Groq lỗi thì không thử Gemini (như trước).
+
 **15. Báo đúng nguyên nhân lỗi AI** — code xong 2026-12-26 (user yêu cầu).
 - `util/AiErrorClassifier.kt` (mới) phân loại lỗi: key sai/hết hạn/bị khoá, chạm giới hạn, quá tải, lỗi khác. Câu báo nêu đúng nhà cung cấp; lỗi 400 không do key hiện câu của máy chủ thay vì "key sai".
 - Key sai có nhãn "🔴 Key không hợp lệ" trong bảng key (trước đây "Rate Limit"), bỏ nhãn khi lưu lại key. AI khác trả lời thay thì chú thích vẫn nói key đang sai.
 - `AiConfigHelper.runWithKeys` dùng chung cho Gemini và Groq: lỗi do nội dung yêu cầu thì không thử key khác; quá tải không gắn nhãn cho key.
 - Che key trong câu báo của máy chủ (Google chép nguyên key khi key bị khoá, review tìm ra); chú thích chuyển AI không kèm câu của máy chủ vì được lưu và gửi lại cho AI.
 - Kiểm chứng: `viewmodel/AiErrorReportingTest.kt` 12 test; 118 test qua, lint qua. Gửi key giả tới máy chủ thật 2026-12-26: Groq trả 401 `invalid_api_key`, Gemini trả 400 `API_KEY_INVALID`, khớp test. Ca key bị khoá dựa trên mẫu lỗi reviewer nêu, chưa gặp thật.
-- Chưa kiểm chứng: trên điện thoại. Chưa sửa: Study Planner và Weekly Review khi AI lỗi vẫn lặng lẽ dùng kết quả tính sẵn, không báo lý do.
+- Chưa kiểm chứng: trên điện thoại. Study Planner và Weekly Review: xong ở task 16.
 
 **14. Chuông của việc đã xong/đã xoá vẫn kêu** — code xong 2026-12-26 (user yêu cầu).
 - `NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets` nay huỷ chuông của mọi sự kiện đã xoá, đã hoàn thành, đã tắt nhắc hoặc thuộc danh mục đã xoá (`ScheduleDao.getEventIdsWithoutReminder`); sự kiện bị dời về trước thì huỷ chuông ở giờ cũ; có `Mutex` để các lượt không chạy chồng.
@@ -87,11 +94,22 @@ Chi tiết task 4 — code xong, build/test tự động qua, CHƯA cài lên m�
 - Đã commit + push 2026-12-11 (`eb5235f`..`37f1be4`).
 
 ## Remaining
-| Mục | Việc | Ghi chú |
-|---|---|---|
-| Chuông sau khi khởi động lại máy | Code xong (task 4); còn test khởi động lại trên Samsung và Redmi | Cần user |
-| Nối agent lịch thật | Cài bản app mới, sao lưu lịch cũ, quét QR, chạy nghiệm thu doc 14 mục 10 | Chờ agent lịch deploy |
-| Test tay còn lại | AI (failover, copy tin nhắn), Study Planner, Weekly Review, widget, nhắc việc... (`docs/testing-acceptance.md`) | Chưa làm |
+Danh sách trình user 2026-12-26. Việc chưa có "user duyệt" thì hỏi trước khi làm.
+
+| # | Việc | Ai làm | Ghi chú |
+|---|---|---|---|
+| 1 | ~~Study Planner, Weekly Review báo lý do khi AI lỗi~~ | Agent | Code xong 2026-12-26 (task 16) |
+| 2 | Mã hoá key AI trên máy | Agent | Đang làm |
+| 3 | Báo rõ khi quét nhầm QR của app agent | Agent | Nhỏ, tuỳ chọn (`docs/agent-chinh/change-impact-d25-d26-on-my-schedule.md` mục 4) |
+| 4 | Dọn dòng đã xoá mềm lâu ngày | Agent | User chốt giữ bao nhiêu ngày; đợi đồng bộ chạy thật |
+| 5 | Thử báo lỗi khi key sai trên Samsung (task 15, 16) | Agent + user | Bản mới đã cài 2026-12-26; báo mất mạng đã đạt |
+| 6 | Khởi động lại máy xem chuông còn kêu (task 4) | User | Samsung rồi Redmi; `docs/testing-acceptance.md` mục 11 |
+| 7 | Tick từ widget, nút "Hoàn thành" ở màn sự kiện quan trọng (task 14); các ca test tay còn lại: AI, Study Planner, Weekly Review, nhắc việc | User | `docs/testing-acceptance.md` |
+| 8 | Nối agent lịch thật: user tạo project Supabase (Singapore), chạy SQL `0001`-`0005`, nhập secret; deploy; sao lưu lịch, quét QR, nghiệm thu doc 14 mục 10 | User, rồi agent ở repo `Agent` | Đang chặn toàn bộ phần đồng bộ; các bước ở `TASK_STATE.md` của repo `Agent` |
+| 9 | Xoá và tạo lại key Groq từng lộ trong chat | User | Chưa rõ đã làm chưa (`docs/archive/TEMP_AI_FIX_NOTES.md`) |
+| 10 | Để sau: chuẩn bị phát hành (`docs/deployment.md`), bản web, sự kiện lặp | Chưa định | Sự kiện lặp hoãn theo doc 13 mục 3.6 |
+
+Lưu ý máy: ổ C gần đầy (khoảng 0,9 GB trống, 2026-12-26) làm test trượt hàng loạt với lỗi `not enough space` / `UnsatisfiedLinkError`; đó không phải lỗi code. Nếu sau đó Gradle báo `Java heap space`, xoá `app/build/test-results/testDebugUnitTest/binary/*.bin` bị ghi dở.
 
 ## Source of truth
 Code, migration và cấu hình là chuẩn; riêng phần agent con thì `docs/agent-chinh/` là chuẩn (`AGENTS.md` mục 1b). Sau mỗi task cập nhật file này.

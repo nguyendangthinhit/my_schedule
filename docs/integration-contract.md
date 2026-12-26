@@ -37,7 +37,8 @@ Phản hồi AI phải chứa khối đặc biệt để app đọc:
 | Gemini | `gemini-3.5-flash-lite` (mặc định), dự phòng `gemini-3.1-flash-lite-preview`, `gemini-2.5-flash` | |
 - Key sai/bị khoá (401, hoặc 400/403 có dấu hiệu lỗi key), 403, 413, 429, 502/503/504 → xoay sang key kế tiếp (`AiErrorClassifier.shouldTryNextKey`); lỗi 400 khác không thử key khác; hết key → chuyển nhà cung cấp; lỗi cuối cùng giữ lỗi gốc của nhà cung cấp được chọn.
 - Gemini 404/500/502/503/504 → thử model dự phòng kế tiếp.
-- Câu báo lỗi do `AiErrorClassifier.describe` soạn, che key có trong câu của máy chủ.
+- Câu báo lỗi do `AiErrorClassifier.describe` (chat) và `describeOutsideChat` (Study Planner, Weekly Review) soạn, che key có trong câu của máy chủ.
+- Study Planner: Gemini lỗi thì thử Groq, Groq lỗi thì không thử Gemini. Weekly Review: chỉ dùng Gemini. AI lỗi thì hiện nội dung app soạn sẵn kèm lý do.
 
 ## 5. Bảo mật giữa hai bên
 - Key do người dùng nhập, lưu SharedPreferences dạng thô. Gemini truyền key qua query string.

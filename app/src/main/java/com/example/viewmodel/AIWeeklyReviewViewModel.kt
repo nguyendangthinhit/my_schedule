@@ -15,9 +15,13 @@ import com.example.models.dashboard.AIInteractionMessage
 import com.example.models.dashboard.PeriodType
 import com.example.network.*
 import com.example.util.AiConfigHelper
+import com.example.util.AiErrorClassifier
+import com.example.util.AiProvider
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +37,12 @@ import java.time.format.DateTimeFormatter
 sealed interface AIWeeklyReviewUiState {
     object Loading : AIWeeklyReviewUiState
     data class Success(val data: AIWeeklyReviewData) : AIWeeklyReviewUiState
-    data class Error(val message: String, val fallbackData: AIWeeklyReviewData?) : AIWeeklyReviewUiState
+    /** AI lỗi: [message] nêu lý do, [fallbackData] hiện thay là nội dung app soạn sẵn, hoặc bản AI lần trước nếu [isAiContent]. */
+    data class Error(
+        val message: String,
+        val fallbackData: AIWeeklyReviewData,
+        val isAiContent: Boolean = false
+    ) : AIWeeklyReviewUiState
 }
 
 class AIWeeklyReviewViewModel(
@@ -57,18 +66,18 @@ class AIWeeklyReviewViewModel(
     val addedGoalIds: StateFlow<Set<String>> = _addedGoalIds.asStateFlow()
 
     private var currentReviewData: AIWeeklyReviewData? = null
+    private var lastAiReview: AIWeeklyReviewData? = null
+    private var loadJob: Job? = null
 
     init {
         loadWeeklyReview()
     }
 
-    fun loadWeeklyReview(forceAiRefresh: Boolean = false) {
-        viewModelScope.launch {
-            if (_uiState.value !is AIWeeklyReviewUiState.Success) {
-                _uiState.value = AIWeeklyReviewUiState.Loading
-            } else {
-                _isRefreshing.value = true
-            }
+    fun loadWeeklyReview() {
+        // Mở màn Thống kê đã tải sẵn; bấm vào ngay sau đó thì dùng lượt đang chạy, không gọi AI hai lần
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
+            _isRefreshing.value = _uiState.value !is AIWeeklyReviewUiState.Loading
 
             try {
                 // 1. Tính toán dữ liệu nền tảng từ Room DB
@@ -90,28 +99,53 @@ class AIWeeklyReviewViewModel(
                 val fallbackData = generateRuleBasedReview(overviewData, aiExportData)
 
                 // 3. Gọi Gemini API để sinh phân tích thông minh, văn phong tự nhiên
-                val aiReview = generateAiReviewWithGemini(overviewData, fallbackData)
-                val finalData = aiReview ?: fallbackData
-
-                currentReviewData = finalData
-                _uiState.value = AIWeeklyReviewUiState.Success(finalData)
+                val (aiReview, aiError) = generateAiReviewWithGemini(overviewData, fallbackData)
+                val previousAiReview = lastAiReview
+                _uiState.value = when {
+                    aiReview != null -> AIWeeklyReviewUiState.Success(aiReview)
+                    previousAiReview != null -> AIWeeklyReviewUiState.Error(
+                        "Chưa làm mới được. Bên dưới là bản AI phân tích lần trước.\nLý do: $aiError",
+                        previousAiReview,
+                        isAiContent = true
+                    )
+                    else -> AIWeeklyReviewUiState.Error(
+                        "AI chưa phân tích được tuần này. Nội dung bên dưới do app soạn sẵn dựa trên lịch của bạn, không phải của AI.\nLý do: $aiError",
+                        fallbackData
+                    )
+                }
+                if (aiReview != null) lastAiReview = aiReview
+                currentReviewData = aiReview ?: previousAiReview ?: fallbackData
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("AIWeeklyReviewVM", "Error loading weekly review", e)
-                val fallback = currentReviewData ?: generateDefaultReview()
-                _uiState.value = AIWeeklyReviewUiState.Success(fallback)
+                val previousAiReview = lastAiReview
+                _uiState.value = if (previousAiReview != null) {
+                    AIWeeklyReviewUiState.Error(
+                        "Không đọc được dữ liệu lịch tuần này. Bên dưới là bản AI phân tích lần trước.",
+                        previousAiReview,
+                        isAiContent = true
+                    )
+                } else {
+                    AIWeeklyReviewUiState.Error(
+                        "Không đọc được dữ liệu lịch tuần này. Bên dưới chỉ là nội dung MẪU, không phải số liệu của bạn.",
+                        generateDefaultReview()
+                    )
+                }
             } finally {
                 _isRefreshing.value = false
             }
         }
     }
 
+    /** Trả về (bản phân tích của AI, null) hoặc (null, lý do AI lỗi). */
     private suspend fun generateAiReviewWithGemini(
         overviewData: com.example.models.dashboard.DashboardOverviewData,
         fallbackData: AIWeeklyReviewData
-    ): AIWeeklyReviewData? = withContext(Dispatchers.IO) {
+    ): Pair<AIWeeklyReviewData?, String?> = withContext(Dispatchers.IO) {
         val apiKey = getApiKey()
         if (apiKey.isBlank()) {
-            return@withContext null
+            return@withContext null to AiErrorClassifier.missingKey(AiProvider.GEMINI)
         }
 
         try {
@@ -170,18 +204,18 @@ class AIWeeklyReviewViewModel(
             }
 
             val textResponse = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-            if (!textResponse.isNullOrBlank()) {
-                parseAiReviewJson(textResponse, fallbackData)
-            } else {
-                null
-            }
+            val review = textResponse?.let { parseAiReviewJson(it, fallbackData) }
+            review to (if (review == null) AiErrorClassifier.unreadableReply(AiProvider.GEMINI) else null)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w("AIWeeklyReviewVM", "Gemini API error, falling back to local analytics", e)
-            null
+            null to AiErrorClassifier.describeOutsideChat(e, AiProvider.GEMINI)
         }
     }
 
-    private fun parseAiReviewJson(jsonText: String, fallback: AIWeeklyReviewData): AIWeeklyReviewData {
+    /** Trả về null khi câu trả lời không phải JSON đọc được hoặc không có mục nào cần dùng; [fallback] chỉ bù các mục AI bỏ trống. */
+    private fun parseAiReviewJson(jsonText: String, fallback: AIWeeklyReviewData): AIWeeklyReviewData? {
         return try {
             val cleanJson = jsonText.trim()
                 .removePrefix("```json")
@@ -242,6 +276,10 @@ class AIWeeklyReviewViewModel(
                 }
             }
 
+            val hasAiContent = obj.optString("summary").isNotBlank() || habitsObj != null ||
+                listOf(strengthsList, improvementsList, recommendationsList, goalsList).any { it.isNotEmpty() }
+            if (!hasAiContent) return null
+
             AIWeeklyReviewData(
                 summary = if (summary.isNotBlank()) summary else fallback.summary,
                 strengths = if (strengthsList.isNotEmpty()) strengthsList else fallback.strengths,
@@ -252,7 +290,7 @@ class AIWeeklyReviewViewModel(
             )
         } catch (e: Exception) {
             Log.e("AIWeeklyReviewVM", "Failed to parse JSON response: $jsonText", e)
-            fallback
+            null
         }
     }
 
@@ -416,7 +454,9 @@ class AIWeeklyReviewViewModel(
                     generationConfig = GeminiGenerationConfig(temperature = 0.6f)
                 )
 
+                var aiError = AiErrorClassifier.missingKey(AiProvider.GEMINI)
                 val response = if (apiKey.isNotBlank()) {
+                    aiError = AiErrorClassifier.unreadableReply(AiProvider.GEMINI)
                     try {
                         AiConfigHelper.executeWithKeyRotation { keyToUse ->
                             geminiService.generateContent(
@@ -424,18 +464,25 @@ class AIWeeklyReviewViewModel(
                                 apiKey = keyToUse,
                                 request = request
                             )
-                        }.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+                        }.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text?.takeIf { it.isNotBlank() }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
+                        Log.w("AIWeeklyReviewVM", "Gemini API error, using canned answer", e)
+                        aiError = AiErrorClassifier.describeOutsideChat(e, AiProvider.GEMINI)
                         null
                     }
                 } else null
 
-                val replyText = response ?: generateFallbackAnswer(question.trim(), review)
+                val replyText = response
+                    ?: "⚠️ AI không trả lời được. $aiError\n\nGợi ý app soạn sẵn, không phải của AI:\n${generateFallbackAnswer(question.trim(), review)}"
 
                 val aiMsg = AIInteractionMessage(isUser = false, text = replyText)
                 _interactionMessages.value = _interactionMessages.value + aiMsg
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                val aiMsg = AIInteractionMessage(isUser = false, text = "Tôi đã ghi nhận câu hỏi của bạn. Dựa trên phân tích tuần này, bạn nên tập trung duy trì thói quen hoàn thành sớm các mục tiêu ưu tiên vào buổi sáng nhé!")
+                val aiMsg = AIInteractionMessage(isUser = false, text = "⚠️ App gặp lỗi khi gửi câu hỏi cho AI. Bạn thử lại nhé.")
                 _interactionMessages.value = _interactionMessages.value + aiMsg
             } finally {
                 _isAskingAI.value = false

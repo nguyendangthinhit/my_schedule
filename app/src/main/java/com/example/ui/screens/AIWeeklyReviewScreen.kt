@@ -37,6 +37,7 @@ import com.example.models.EventCategory
 import com.example.models.dashboard.AIHabitPatterns
 import com.example.models.dashboard.AISuggestedGoal
 import com.example.models.dashboard.AIWeeklyReviewData
+import com.example.ui.components.AiErrorNotice
 import com.example.viewmodel.AIWeeklyReviewUiState
 import com.example.viewmodel.AIWeeklyReviewViewModel
 import com.example.viewmodel.ScheduleViewModel
@@ -88,12 +89,20 @@ fun AIWeeklyReviewScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { reviewViewModel.loadWeeklyReview(forceAiRefresh = true) }) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Làm mới phân tích",
-                            tint = Color(0xFF6366F1)
-                        )
+                    IconButton(onClick = { reviewViewModel.loadWeeklyReview() }, enabled = !isRefreshing) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                color = Color(0xFF6366F1),
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Làm mới phân tích",
+                                tint = Color(0xFF6366F1)
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -127,7 +136,8 @@ fun AIWeeklyReviewScreen(
                 }
             }
             is AIWeeklyReviewUiState.Error, is AIWeeklyReviewUiState.Success -> {
-                val data = if (state is AIWeeklyReviewUiState.Success) state.data else (state as AIWeeklyReviewUiState.Error).fallbackData ?: return@Scaffold
+                val data = if (state is AIWeeklyReviewUiState.Success) state.data else (state as AIWeeklyReviewUiState.Error).fallbackData
+                val isAiContent = state !is AIWeeklyReviewUiState.Error || state.isAiContent
 
                 LazyColumn(
                     state = listState,
@@ -140,7 +150,13 @@ fun AIWeeklyReviewScreen(
                 ) {
                     // Header Avatar AI
                     item {
-                        AIHeaderSection()
+                        AIHeaderSection(isAiContent = isAiContent)
+                    }
+
+                    if (state is AIWeeklyReviewUiState.Error) {
+                        item {
+                            AiErrorNotice(message = state.message)
+                        }
                     }
 
                     // 1. Tóm tắt tuần (Card Trắng)
@@ -180,7 +196,7 @@ fun AIWeeklyReviewScreen(
                                     val newEvent = Event(
                                         id = java.util.UUID.randomUUID().toString(),
                                         title = goal.title,
-                                        reminderNote = "Mục tiêu được AI đề xuất cho tuần tới để tối ưu hiệu suất.",
+                                        reminderNote = if (isAiContent) "Mục tiêu được AI đề xuất cho tuần tới để tối ưu hiệu suất." else "Mục tiêu do app gợi ý sẵn cho tuần tới.",
                                         category = if (goal.iconType == "FITNESS") EventCategory.PLAY else EventCategory.STUDY,
                                         startTime = LocalDateTime.of(nextMonday, LocalTime.of(8, 0)),
                                         endTime = LocalDateTime.of(nextMonday, LocalTime.of(9, 0)),
@@ -240,7 +256,7 @@ fun AIWeeklyReviewScreen(
  * 1. AI Avatar & Title Header
  */
 @Composable
-private fun AIHeaderSection() {
+private fun AIHeaderSection(isAiContent: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -301,7 +317,11 @@ private fun AIHeaderSection() {
         Spacer(modifier = Modifier.height(4.dp))
 
         Text(
-            text = "Đây là phân tích và gợi ý được tạo bởi AI\ndựa trên dữ liệu lịch trình của bạn.",
+            text = if (isAiContent) {
+                "Đây là phân tích và gợi ý được tạo bởi AI\ndựa trên dữ liệu lịch trình của bạn."
+            } else {
+                "Đây là nội dung do app soạn sẵn, không phải của AI."
+            },
             fontSize = 12.5.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

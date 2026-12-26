@@ -43,9 +43,12 @@ import com.example.network.GeminiRequest
 import com.example.network.GroqApiService
 import com.example.network.GroqChatRequest
 import com.example.network.GroqMessage
+import com.example.ui.components.AiErrorNotice
 import com.example.util.AiConfigHelper
+import com.example.util.AiErrorClassifier
 import com.example.util.AiProvider
 import com.example.viewmodel.ScheduleViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -93,6 +96,12 @@ data class PlanTimelineItem(
     val isBreak: Boolean = false
 )
 
+/** [aiError] khác null: AI lỗi vì lý do đó, [schedule] do app tự xếp. */
+internal data class StudyPlanResult(
+    val schedule: Map<Int, List<PlanTimelineItem>>,
+    val aiError: String? = null
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AIStudyPlannerScreen(
@@ -119,7 +128,7 @@ fun AIStudyPlannerScreen(
 
     // Generated schedule holder
     var generatedSchedule by remember {
-        mutableStateOf<Map<Int, List<PlanTimelineItem>>>(emptyMap())
+        mutableStateOf(StudyPlanResult(emptyMap()))
     }
 
     var showAddTaskDialog by remember { mutableStateOf(false) }
@@ -195,7 +204,8 @@ fun AIStudyPlannerScreen(
                 AIStudyPlannerResultView(
                     onBack = { currentStep = StudyPlannerStep.FORM },
                     taskList = taskList,
-                    initialSchedule = generatedSchedule,
+                    initialSchedule = generatedSchedule.schedule,
+                    aiError = generatedSchedule.aiError,
                     scheduleViewModel = scheduleViewModel,
                     onApplied = {
                         Toast.makeText(
@@ -748,7 +758,7 @@ private fun AIStudyPlannerAdjustingView(
     existingEvents: List<Event>,
     todayStartOfWeek: LocalDate,
     onBack: () -> Unit,
-    onCompleted: (Map<Int, List<PlanTimelineItem>>) -> Unit
+    onCompleted: (StudyPlanResult) -> Unit
 ) {
     val context = LocalContext.current
     var stepProgress by remember { mutableIntStateOf(1) }
@@ -1052,6 +1062,7 @@ private fun AIStudyPlannerResultView(
     onBack: () -> Unit,
     taskList: List<StudyTaskItem>,
     initialSchedule: Map<Int, List<PlanTimelineItem>>,
+    aiError: String?,
     scheduleViewModel: ScheduleViewModel?,
     onApplied: () -> Unit
 ) {
@@ -1156,7 +1167,7 @@ private fun AIStudyPlannerResultView(
                                                     endTime = endDt,
                                                     category = timelineItem.category,
                                                     isCompleted = false,
-                                                    reminderNote = "Lịch học tự động tạo bởi AI Planner",
+                                                    reminderNote = if (aiError == null) "Lịch học tự động tạo bởi AI Planner" else "Lịch học do app tự xếp theo giờ trống",
                                                     hasReminder = true,
                                                     reminderTimeOffsetMins = 15
                                                 )
@@ -1199,6 +1210,13 @@ private fun AIStudyPlannerResultView(
                 .padding(innerPadding)
                 .padding(horizontal = 16.dp)
         ) {
+            if (aiError != null) {
+                AiErrorNotice(
+                    message = "AI chưa lập được kế hoạch. Lịch bên dưới do app tự xếp theo giờ trống, không phải của AI.\nLý do: $aiError",
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+
             // Segmented Tabs: "Tuần này" / "Toàn bộ"
             Row(
                 modifier = Modifier
@@ -1815,20 +1833,26 @@ private fun TimelineItemUpsertDialog(
 // -------------------------------------------------------------------------------------------------
 // 5. REAL AI SCHEDULING LOGIC WITH GEMINI AND INTELLIGENT RULE-BASED FALLBACK (CONFLICT AVOIDANCE)
 // -------------------------------------------------------------------------------------------------
-private suspend fun generateStudyPlan(
+internal suspend fun generateStudyPlan(
     geminiService: GeminiApiService,
     studyGoal: String,
     taskList: List<StudyTaskItem>,
     selectedTimeSlots: Set<String>,
     existingEvents: List<Event>,
     todayStartOfWeek: LocalDate,
-    context: android.content.Context? = null
-): Map<Int, List<PlanTimelineItem>> {
+    context: android.content.Context? = null,
+    groqService: GroqApiService = GroqApiService.create()
+): StudyPlanResult {
     val provider = if (context != null) AiConfigHelper.getSelectedProvider(context) else AiProvider.GROQ
     val groqKey = AiConfigHelper.getEffectiveGroqKey(context)
     val geminiKey = AiConfigHelper.getEffectiveApiKey(context)
 
-    if (taskList.isNotEmpty() && (groqKey.isNotBlank() || geminiKey.isNotBlank())) {
+    // Nhà cung cấp được gọi trước; nếu mọi cách đều lỗi thì báo lỗi của nhà cung cấp này
+    val calledProvider = if (provider == AiProvider.GROQ && groqKey.isNotBlank()) AiProvider.GROQ else AiProvider.GEMINI
+    var aiError = AiErrorClassifier.missingKey(provider)
+
+    if (taskList.isNotEmpty() && (calledProvider == AiProvider.GROQ || geminiKey.isNotBlank())) {
+        aiError = AiErrorClassifier.unreadableReply(calledProvider)
         try {
             val taskListSummary = taskList.mapIndexed { idx, t ->
                 "${idx + 1}. Môn/Nhiệm vụ: \"${t.title}\", Ghi chú/Mục tiêu: \"${t.subtitle.ifBlank { "Không có" }}\", Hạn chót: \"${t.deadline.ifBlank { "Không có" }}\", Tổng số giờ cần học: ${t.hours} giờ, Mức độ ưu tiên/Độ khó: ${t.difficulty.title}"
@@ -1898,8 +1922,7 @@ private suspend fun generateStudyPlan(
 
             var responseText = ""
 
-            if (provider == AiProvider.GROQ && groqKey.isNotBlank()) {
-                val groqService = GroqApiService.create()
+            if (calledProvider == AiProvider.GROQ) {
                 val groqReq = GroqChatRequest(
                     model = GroqApiService.MODEL_GPT_OSS_120B,
                     messages = listOf(
@@ -1913,7 +1936,7 @@ private suspend fun generateStudyPlan(
                     groqService.chatCompletion(authorization = "Bearer $key", request = groqReq)
                 }
                 responseText = res.choices?.firstOrNull()?.message?.content ?: ""
-            } else if (geminiKey.isNotBlank()) {
+            } else {
                 val request = GeminiRequest(
                     contents = listOf(
                         GeminiContent(
@@ -1938,10 +1961,12 @@ private suspend fun generateStudyPlan(
                         )
                     }
                     responseText = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text ?: ""
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (geminiEx: Exception) {
+                    aiError = AiErrorClassifier.describeOutsideChat(geminiEx, AiProvider.GEMINI)
                     if (groqKey.isNotBlank()) {
                         Log.i("AIPlanner", "Gemini failed, failing over to Groq GPT-OSS 120B...")
-                        val groqService = GroqApiService.create()
                         val groqReq = GroqChatRequest(
                             model = GroqApiService.MODEL_GPT_OSS_120B,
                             messages = listOf(
@@ -1951,8 +1976,15 @@ private suspend fun generateStudyPlan(
                             temperature = 0.4f,
                             maxTokens = 8192
                         )
-                        val res = AiConfigHelper.executeGroqWithKeyRotation(context) { key ->
-                            groqService.chatCompletion(authorization = "Bearer $key", request = groqReq)
+                        val res = try {
+                            AiConfigHelper.executeGroqWithKeyRotation(context) { key ->
+                                groqService.chatCompletion(authorization = "Bearer $key", request = groqReq)
+                            }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (groqEx: Exception) {
+                            Log.w("AIPlanner", "Groq failover also failed", groqEx)
+                            throw geminiEx
                         }
                         responseText = res.choices?.firstOrNull()?.message?.content ?: ""
                     } else {
@@ -1965,15 +1997,21 @@ private suspend fun generateStudyPlan(
 
             val parsedPlan = parseGeminiPlanJson(responseText, taskList)
             if (parsedPlan.isNotEmpty()) {
-                return resolveAndAvoidConflicts(parsedPlan, existingEvents, todayStartOfWeek, selectedTimeSlots)
+                return StudyPlanResult(resolveAndAvoidConflicts(parsedPlan, existingEvents, todayStartOfWeek, selectedTimeSlots))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("AIPlanner", "Error calling AI for study plan", e)
+            aiError = AiErrorClassifier.describeOutsideChat(e, calledProvider)
         }
     }
 
     // Fallback: Intelligent rule-based scheduler based on exact user tasks, priority, deadline, and free slots
-    return generateFallbackPlan(taskList, selectedTimeSlots, existingEvents, todayStartOfWeek)
+    return StudyPlanResult(
+        generateFallbackPlan(taskList, selectedTimeSlots, existingEvents, todayStartOfWeek),
+        aiError
+    )
 }
 
 private fun parseGeminiPlanJson(

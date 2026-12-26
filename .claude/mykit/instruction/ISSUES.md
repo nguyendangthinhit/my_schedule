@@ -31,7 +31,7 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 - `ExampleRobolectricTest`, `WelcomeScreenScreenshotTest` fail ngắt quãng `FileSystemAlreadyExistsException` sau khi biên dịch lại; chạy lại thì pass.
 
 ### ~~Phân loại lỗi AI che lỗi thật~~ — đã xử lý 2026-12-26
-- Thay bằng `util/AiErrorClassifier.kt`. Còn lại: Study Planner, Weekly Review không báo lý do khi AI lỗi.
+- Thay bằng `util/AiErrorClassifier.kt`; Study Planner, Weekly Review cũng báo lý do.
 
 ### Test tự động mỏng (2026-11-20)
 - Chỉ có test cho migration, xóa mềm, chuỗi AI, parse dán. 3 file test mẫu template. Không CI. `androidTest` chưa rà. Thay đổi AI chưa test trên máy thật.
