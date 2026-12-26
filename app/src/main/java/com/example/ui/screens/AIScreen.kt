@@ -42,6 +42,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.MyApplication
 import com.example.models.EventCategory
 import com.example.ui.components.AiConversationListSheet
+import com.example.ui.theme.OnFixedLight
+import com.example.ui.theme.OnFixedLightVariant
+import com.example.ui.theme.greenBadgeTextColor
 import com.example.models.ai.AISuggestedScheduleItem
 import com.example.viewmodel.AIChatViewModel
 import com.example.viewmodel.AIChatViewModelFactory
@@ -668,7 +671,7 @@ fun AIScreen(
                                         Text(
                                             text = if (prov == com.example.util.AiProvider.GROQ) "Siêu tốc, chống nghẽn" else "Đa năng, thông minh",
                                             fontSize = 9.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSelected) OnFixedLightVariant else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
                                     }
@@ -737,7 +740,7 @@ fun AIScreen(
                                                             text = "Khuyên dùng",
                                                             fontSize = 9.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = Color(0xFF047857),
+                                                            color = greenBadgeTextColor(),
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                         )
                                                     }
@@ -784,6 +787,7 @@ fun AIScreen(
                                             Text(
                                                 text = "Key #${idx + 1}: ${info.maskedKey}",
                                                 fontSize = 11.sp,
+                                                color = if (info.hasProblem) OnFixedLight else MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(

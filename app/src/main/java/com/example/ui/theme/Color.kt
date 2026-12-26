@@ -17,6 +17,10 @@ val CategoryMeetingBg = Color(0xFFFEF7E0)
 val CategoryHoliday = Color(0xFFDC2626) // Red for Holiday
 val CategoryHolidayBg = Color(0xFFFEE2E2)
 
+// Chữ trên nền sáng cố định: màu chữ của theme là màu sáng khi ở giao diện tối nên sẽ mất chữ
+val OnFixedLight = Color(0xFF0F172A)
+val OnFixedLightVariant = Color(0xFF64748B)
+
 val SurfaceWhite = Color(0xFFFFFFFF)
 val TextPrimary = Color(0xFF1E1E1E)
 val TextSecondary = Color(0xFF757575)

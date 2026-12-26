@@ -69,17 +69,23 @@ fun MyScheduleTheme(
 }
 
 @Composable
-fun com.example.models.EventCategory.getThemedBgColor(): Color {
+fun isDarkSurface(): Boolean {
   val surface = MaterialTheme.colorScheme.surface
-  val isDark = (0.299f * surface.red + 0.587f * surface.green + 0.114f * surface.blue) < 0.5f
-  return getThemedBgColor(isDark)
+  return (0.299f * surface.red + 0.587f * surface.green + 0.114f * surface.blue) < 0.5f
+}
+
+/** Chữ xanh lá trên nền xanh nhạt trong suốt: nền trong suốt nên chữ phải đổi theo theme. */
+@Composable
+fun greenBadgeTextColor(): Color = if (isDarkSurface()) Color(0xFF34D399) else Color(0xFF047857)
+
+@Composable
+fun com.example.models.EventCategory.getThemedBgColor(): Color {
+  return getThemedBgColor(isDarkSurface())
 }
 
 @Composable
 fun com.example.models.EventCategory.getThemedBorderColor(): Color {
-  val surface = MaterialTheme.colorScheme.surface
-  val isDark = (0.299f * surface.red + 0.587f * surface.green + 0.114f * surface.blue) < 0.5f
-  return getThemedBorderColor(isDark)
+  return getThemedBorderColor(isDarkSurface())
 }
 
 fun com.example.models.EventCategory.getThemedBgColor(isDark: Boolean): Color {

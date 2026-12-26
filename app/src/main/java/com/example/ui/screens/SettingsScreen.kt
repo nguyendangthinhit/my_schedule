@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.example.models.CategoryColorPreset
 import com.example.models.EventCategory
-import com.example.ui.theme.PrimaryPurple
+import com.example.ui.theme.OnFixedLight
+import com.example.ui.theme.OnFixedLightVariant
+import com.example.ui.theme.greenBadgeTextColor
 import com.example.util.LunarCalendarHelper
 import com.example.util.NotificationHelper
 import com.example.util.ThemeMode
@@ -115,7 +117,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Settings, contentDescription = null, tint = PrimaryPurple)
+                Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Cài đặt & Dữ liệu",
@@ -157,13 +159,13 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(PrimaryPurple.copy(alpha = 0.12f)),
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     Icons.Default.Category,
                                     contentDescription = null,
-                                    tint = PrimaryPurple,
+                                    tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -178,7 +180,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                 Text(
                                     text = "${categories.size}/20 danh mục đã dùng",
                                     fontSize = 12.sp,
-                                    color = if (categories.size >= 20) Color(0xFFEF4444) else Color(0xFF64748B)
+                                    color = if (categories.size >= 20) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -186,7 +188,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                         Icon(
                             imageVector = if (isCategoriesExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = if (isCategoriesExpanded) "Thu gọn" else "Mở rộng",
-                            tint = Color(0xFF64748B),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -230,7 +232,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                                     text = category.title,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 14.sp,
-                                                    color = Color(0xFF0F172A)
+                                                    color = MaterialTheme.colorScheme.onSurface
                                                 )
                                                 if (category.isLocked) {
                                                     Spacer(modifier = Modifier.width(6.dp))
@@ -245,7 +247,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                             Text(
                                                 text = if (category.isLocked) "Danh mục hệ thống (Tự động)" else "$eventsCount sự kiện",
                                                 fontSize = 11.sp,
-                                                color = if (category.isLocked) Color(0xFFEF4444) else Color(0xFF64748B)
+                                                color = if (category.isLocked) Color(0xFFEF4444) else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
@@ -303,7 +305,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                     addCategoryError = false
                                     showAddCategoryDialog = true
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.fillMaxWidth().testTag("btn_open_add_category_dialog")
                             ) {
@@ -419,9 +421,9 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             }
                         },
                         colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = PrimaryPurple
+                            contentColor = MaterialTheme.colorScheme.primary
                         ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryPurple.copy(alpha = 0.5f)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("btn_test_notification")
                     ) {
@@ -495,7 +497,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                     ThemeMode.SYSTEM -> Icons.Default.SettingsBrightness
                                 },
                                 contentDescription = null,
-                                tint = PrimaryPurple,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(22.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -565,11 +567,11 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF64748B), modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
                             Spacer(modifier = Modifier.width(12.dp))
                             Text("Ngôn ngữ", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
-                        Text("Tiếng Việt", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = PrimaryPurple)
+                        Text("Tiếng Việt", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             }
@@ -593,13 +595,13 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(PrimaryPurple.copy(alpha = 0.12f)),
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Default.Widgets,
                                 contentDescription = null,
-                                tint = PrimaryPurple,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -721,7 +723,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(
                                         if (currentProvider == com.example.util.AiProvider.GROQ) Color(0xFF10B981).copy(alpha = 0.15f)
-                                        else PrimaryPurple.copy(alpha = 0.12f)
+                                        else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -741,7 +743,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                 Text(
                                     text = "Hỗ trợ Groq LPU (chống cao tải) & Google Gemini",
                                     fontSize = 12.sp,
-                                    color = Color(0xFF64748B)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -774,7 +776,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Mô hình đang chạy:", fontSize = 12.sp, color = Color(0xFF64748B))
+                            Text("Mô hình đang chạy:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = currentModelName,
                                 fontSize = 12.5.sp,
@@ -788,7 +790,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Khóa API đã lưu:", fontSize = 12.sp, color = Color(0xFF64748B))
+                            Text("Khóa API đã lưu:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = "Gemini: $geminiKeysCount key  •  Groq: $groqKeysCount key",
                                 fontSize = 12.sp,
@@ -811,7 +813,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             }
                             showApiKeySettingsDialog = true
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth().testTag("btn_configure_api_keys")
                     ) {
@@ -1091,13 +1093,13 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(PrimaryPurple.copy(alpha = 0.15f)),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Default.Place,
                         contentDescription = null,
-                        tint = PrimaryPurple,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(26.dp)
                     )
                 }
@@ -1156,7 +1158,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                         .clip(CircleShape)
                         .background(
                             if (settingsProvider == com.example.util.AiProvider.GROQ) Color(0xFF10B981).copy(alpha = 0.15f)
-                            else PrimaryPurple.copy(alpha = 0.12f)
+                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1254,7 +1256,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                         Text(
                                             text = if (prov == com.example.util.AiProvider.GROQ) "Siêu tốc, chống nghẽn" else "Đa năng, thông minh",
                                             fontSize = 9.5.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (isSelected) OnFixedLightVariant else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1
                                         )
                                     }
@@ -1323,7 +1325,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                                             text = "Khuyên dùng",
                                                             fontSize = 9.sp,
                                                             fontWeight = FontWeight.Bold,
-                                                            color = Color(0xFF047857),
+                                                            color = greenBadgeTextColor(),
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
                                                         )
                                                     }
@@ -1369,6 +1371,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                                             Text(
                                                 text = "Key #${idx + 1}: ${info.maskedKey}",
                                                 fontSize = 11.sp,
+                                                color = if (info.hasProblem) OnFixedLight else MaterialTheme.colorScheme.onSurface,
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
@@ -1594,7 +1597,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                             Toast.LENGTH_LONG
                         ).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text("Lưu & Áp dụng")
@@ -1633,7 +1636,7 @@ fun SettingSwitchRow(
             Icon(
                 icon,
                 contentDescription = null,
-                tint = Color(0xFF64748B),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.width(12.dp))
@@ -1658,7 +1661,7 @@ fun SettingSwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Color.White,
-                checkedTrackColor = PrimaryPurple,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
                 uncheckedThumbColor = Color.White,
                 uncheckedTrackColor = Color(0xFFCBD5E1)
             )
@@ -1675,10 +1678,10 @@ fun ThemeOptionCard(
     testTag: String,
     onClick: () -> Unit
 ) {
-    val borderColor = if (isSelected) PrimaryPurple else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    val bgColor = if (isSelected) PrimaryPurple.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    val iconColor = if (isSelected) PrimaryPurple else MaterialTheme.colorScheme.onSurfaceVariant
-    val textColor = if (isSelected) PrimaryPurple else MaterialTheme.colorScheme.onSurface
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    val iconColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val textColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
     Surface(
         onClick = onClick,

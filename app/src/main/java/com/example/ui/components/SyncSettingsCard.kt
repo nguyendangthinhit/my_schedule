@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.sync.SyncConnection
-import com.example.ui.theme.PrimaryPurple
 import com.example.viewmodel.SyncSettingsUiState
 import com.example.viewmodel.SyncSettingsViewModel
 import com.journeyapps.barcodescanner.ScanContract
@@ -72,7 +71,7 @@ fun SyncSettingsCard(viewModel: SyncSettingsViewModel = viewModel()) {
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CloudSync, contentDescription = null, tint = PrimaryPurple, modifier = Modifier.size(22.dp))
+                Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                 Text(
                     "  Đồng bộ lịch với agent",
                     fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurface
@@ -84,7 +83,7 @@ fun SyncSettingsCard(viewModel: SyncSettingsViewModel = viewModel()) {
                 Button(
                     onClick = launchScan,
                     enabled = !state.busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = PrimaryPurple)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
                     Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(if (state.connectedHost == null) "  Kết nối (quét QR)" else "  Quét lại QR", fontSize = 13.sp)
