@@ -4,6 +4,7 @@ import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.ReminderEntity
+import com.example.util.EventTimeRules
 
 /**
  * Chuyển entity Room <-> dòng đồng bộ (cột theo doc 13 mục 3). Khi ghi bản server vào Room, giữ nguyên
@@ -25,7 +26,8 @@ internal object SyncRowMappers {
 
     fun eventToRow(e: EventEntity): SyncRow = mapOf(
         "id" to e.id, "title" to e.title, "date" to e.startDate, "start_time" to e.startTime,
-        "end_time" to e.endTime, "location" to e.location, "reminder_note" to e.reminderNote,
+        // Sự kiện lưu từ trước khi có luật này vẫn có thể kết thúc "trước" giờ bắt đầu
+        "end_time" to EventTimeRules.endWithinDay(e.startTime, e.endTime), "location" to e.location, "reminder_note" to e.reminderNote,
         "board_id" to e.boardId, "is_completed" to e.isCompleted, "description" to e.description,
         "is_all_day" to e.isAllDay, "is_important" to e.isImportant, "created_at" to e.createdAt,
         "source" to e.source, "external_id" to e.externalId,
@@ -73,7 +75,9 @@ internal object SyncRowMappers {
 
     fun completionToRow(c: EventCompletionEntity): SyncRow = mapOf(
         "id" to c.id, "event_id" to c.eventId, "occurrence_date" to c.occurrenceDate,
-        "completed_at" to c.completedAt, "updated_at" to c.updatedAt, "deleted_at" to c.deletedAt
+        "completed_at" to c.completedAt, "updated_at" to c.updatedAt,
+        // Dòng bỏ tick từ trước Room v4 chỉ có `is_completed = 0`; server không có cột đó, nên gửi như đã xoá mềm
+        "deleted_at" to (c.deletedAt ?: c.updatedAt.takeIf { !c.isCompleted })
     )
 
     /** `is_completed` chỉ có ở app; app quy ước bỏ tick = xoá mềm, nên suy ra từ `deleted_at`. */

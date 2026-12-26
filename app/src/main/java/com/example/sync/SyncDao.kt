@@ -71,6 +71,31 @@ internal interface SyncDao {
     @Query("DELETE FROM sync_rejections WHERE table_name = :table AND row_id = :id")
     suspend fun clearRejection(table: String, id: String)
 
+    /**
+     * Dòng con bị từ chối chỉ vì server chưa có dòng cha: bỏ dấu để gửi lại, vì khi dòng cha được sửa và lên được
+     * thì `updated_at` của dòng con không đổi, nó sẽ kẹt mãi. Lỗi khác vẫn chờ người dùng sửa chính dòng đó.
+     */
+    @Query("DELETE FROM sync_rejections WHERE error = 'parent_missing'")
+    suspend fun clearParentMissingRejections()
+
+    @Query("DELETE FROM sync_rejections")
+    suspend fun clearAllRejections()
+
+    @Query("SELECT * FROM events WHERE dirty = 0 AND source = 'app'")
+    suspend fun cleanAppEvents(): List<EventEntity>
+
+    @Query("UPDATE boards SET dirty = 1")
+    suspend fun markBoardsDirty()
+
+    @Query("UPDATE events SET dirty = 1 WHERE id NOT IN (:localOnly)")
+    suspend fun markEventsDirtyExcept(localOnly: List<String>)
+
+    @Query("UPDATE reminders SET dirty = (event_id NOT IN (:localOnly))")
+    suspend fun markRemindersDirtyExcept(localOnly: List<String>)
+
+    @Query("UPDATE event_completions SET dirty = (event_id NOT IN (:localOnly))")
+    suspend fun markCompletionsDirtyExcept(localOnly: List<String>)
+
     @Query("SELECT COUNT(*) FROM sync_rejections")
     suspend fun rejectionCount(): Int
 

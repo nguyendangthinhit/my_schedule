@@ -4,6 +4,12 @@ import com.example.data.dao.ScheduleDao
 import com.example.data.entities.*
 import kotlinx.coroutines.flow.Flow
 
+/**
+ * `updated_at` cho một lần ghi đè lên dòng có `updated_at` là [stored]. Dòng kéo từ server mang giờ server; đồng hồ
+ * máy chậm mà chỉ lấy giờ máy thì bản vừa sửa lại "cũ hơn", server trả `stale` và thao tác bị hoàn tác.
+ */
+internal fun stampAfter(stored: Long?, now: Long): Long = if (stored == null) now else maxOf(now, stored + 1)
+
 class EventRepository internal constructor(
     internal val scheduleDao: ScheduleDao,
     private val timeProvider: TimeProvider = SystemTimeProvider,
@@ -17,6 +23,7 @@ class EventRepository internal constructor(
     val allEvents: Flow<List<EventEntity>> = scheduleDao.getAllEvents()
     val allHolidays: Flow<List<HolidayEntity>> = scheduleDao.getAllHolidays()
     val allCompletions: Flow<List<EventCompletionEntity>> = scheduleDao.getAllCompletions()
+    val allReminders: Flow<List<ReminderEntity>> = scheduleDao.getAllReminders()
     val allWeatherForecasts: Flow<List<WeatherForecastEntity>> = scheduleDao.getAllWeatherForecasts()
 
     // ==========================================
@@ -57,7 +64,7 @@ class EventRepository internal constructor(
         val now = timeProvider.currentTimeMillis()
         scheduleDao.updateBoard(
             board.copy(
-                updatedAt = now,
+                updatedAt = stampAfter(scheduleDao.getBoardByIdIncludeDeleted(board.id)?.updatedAt, now),
                 dirty = true
             )
         )
@@ -112,7 +119,7 @@ class EventRepository internal constructor(
                 scheduleDao.insertReminder(
                     existing.copy(
                         isTriggered = false,
-                        updatedAt = now,
+                        updatedAt = stampAfter(existing.updatedAt, now),
                         deletedAt = null,
                         dirty = true
                     )
@@ -135,7 +142,7 @@ class EventRepository internal constructor(
     suspend fun updateEvent(event: EventEntity, reminders: List<ReminderEntity>) {
         val now = timeProvider.currentTimeMillis()
         val eventToUpdate = event.copy(
-            updatedAt = now,
+            updatedAt = stampAfter(scheduleDao.getEventByIdIncludeDeleted(event.id)?.updatedAt, now),
             dirty = true
         )
         scheduleDao.updateEvent(eventToUpdate)
@@ -155,7 +162,7 @@ class EventRepository internal constructor(
                 scheduleDao.insertReminder(
                     existing.copy(
                         isTriggered = false,
-                        updatedAt = now,
+                        updatedAt = stampAfter(existing.updatedAt, now),
                         deletedAt = null,
                         dirty = true
                     )
@@ -215,7 +222,7 @@ class EventRepository internal constructor(
                     completion.copy(
                         isCompleted = false,
                         deletedAt = now,
-                        updatedAt = now,
+                        updatedAt = stampAfter(completion.updatedAt, now),
                         dirty = true
                     )
                 )
@@ -225,7 +232,7 @@ class EventRepository internal constructor(
                     completion.copy(
                         isCompleted = true,
                         completedAt = now,
-                        updatedAt = now,
+                        updatedAt = stampAfter(completion.updatedAt, now),
                         deletedAt = null,
                         dirty = true
                     )
@@ -258,7 +265,7 @@ class EventRepository internal constructor(
                     completion.copy(
                         isCompleted = true,
                         completedAt = now,
-                        updatedAt = now,
+                        updatedAt = stampAfter(completion.updatedAt, now),
                         deletedAt = null,
                         dirty = true
                     )
@@ -269,7 +276,7 @@ class EventRepository internal constructor(
                     completion.copy(
                         isCompleted = false,
                         deletedAt = now,
-                        updatedAt = now,
+                        updatedAt = stampAfter(completion.updatedAt, now),
                         dirty = true
                     )
                 )
@@ -310,20 +317,21 @@ class EventRepository internal constructor(
      * Used by widgets & action receivers so they don't invoke DAO directly.
      */
     suspend fun toggleEventCompletion(eventId: String, date: String) {
-        val now = timeProvider.currentTimeMillis()
-        val event = scheduleDao.getEventById(eventId)
-        if (event != null) {
-            val newCompleted = !event.isCompleted
-            scheduleDao.updateEvent(
-                event.copy(
-                    isCompleted = newCompleted,
-                    updatedAt = now,
-                    dirty = true
-                )
+        val event = scheduleDao.getEventById(eventId) ?: return
+        setEventCompletion(eventId, date, !event.isCompleted)
+    }
+
+    /** Đánh dấu hoàn thành/chưa hoàn thành; không đụng tới các cột khác và mốc nhắc của sự kiện. */
+    suspend fun setEventCompletion(eventId: String, date: String, completed: Boolean) {
+        val event = scheduleDao.getEventById(eventId) ?: return
+        scheduleDao.updateEvent(
+            event.copy(
+                isCompleted = completed,
+                updatedAt = stampAfter(event.updatedAt, timeProvider.currentTimeMillis()),
+                dirty = true
             )
-            setCompletion(eventId, date, newCompleted)
-        }
-        onLocalWrite()
+        )
+        setCompletion(eventId, date, completed) // đã gọi onLocalWrite
     }
 
     fun getCompletionsForEvent(eventId: String): Flow<List<EventCompletionEntity>> =

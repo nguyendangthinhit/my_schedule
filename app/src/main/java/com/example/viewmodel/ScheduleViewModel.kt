@@ -13,11 +13,13 @@ import com.example.data.entities.EventEntity
 import com.example.data.entities.HolidayEntity
 import com.example.data.entities.ReminderEntity
 import com.example.data.entities.WeatherForecastEntity
+import com.example.models.DEFAULT_REMINDER_OFFSET_MINS
 import com.example.models.Event
 import com.example.models.EventCategory
 import com.example.network.ApiSyncResult
 import com.example.network.CalendarSyncRepository
 import com.example.network.WeatherSyncRepository
+import com.example.util.EventTimeRules
 import com.example.util.NotificationHelper
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -126,14 +128,16 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
     val events: StateFlow<List<Event>> = combine(
         repository.allEvents,
         repository.allBoards,
-        repository.allHolidays
-    ) { eventEntities, boardEntities, holidayEntities ->
+        repository.allHolidays,
+        repository.allReminders
+    ) { eventEntities, boardEntities, holidayEntities, reminderEntities ->
+        val offsets = reminderEntities.distinctBy { it.eventId }.associate { it.eventId to it.remindBeforeMinutes }
         val boardMap = (if (boardEntities.isNotEmpty()) boardEntities.map { it.toUiModel() } else EventCategory.DEFAULT_CATEGORIES)
             .associateBy { it.id }
 
         val userEvents = eventEntities.map { entity ->
             val board = boardMap[entity.boardId] ?: EventCategory.WORK
-            entity.toUiModel(board)
+            entity.toUiModel(board, offsets[entity.id])
         }
 
         val holidayEvents = holidayEntities.map { holiday ->
@@ -232,16 +236,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
 
         val newCompleted = !event.isCompleted
         viewModelScope.launch {
-            repository.updateEvent(
-                event.mergeIntoStored().copy(
-                    isCompleted = newCompleted,
-                    updatedAt = System.currentTimeMillis(),
-                    dirty = true
-                ),
-                if (event.hasReminder) listOf(ReminderEntity(eventId = event.id, remindBeforeMinutes = event.reminderTimeOffsetMins)) else emptyList()
-            )
-            val dateStr = event.startTime.toLocalDate().toString()
-            repository.setCompletion(event.id, dateStr, newCompleted)
+            repository.setEventCompletion(event.id, event.startTime.toLocalDate().toString(), newCompleted)
             if (context != null) {
                 com.example.widget.WidgetUpdateHelper.updateAllWidgets(context)
                 if (newCompleted) {
@@ -402,7 +397,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         dirty = true
     )
 
-    private fun EventEntity.toUiModel(category: EventCategory) = Event(
+    private fun EventEntity.toUiModel(category: EventCategory, reminderOffsetMins: Int?) = Event(
         id = id,
         title = title,
         startTime = try {
@@ -411,7 +406,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
             LocalDate.parse(startDate).atStartOfDay()
         },
         endTime = try {
-            LocalDateTime.parse("${startDate}T${endTime ?: "23:59"}")
+            LocalDateTime.parse("${startDate}T${EventTimeRules.endWithinDay(startTime, endTime) ?: "23:59"}")
         } catch (e: Exception) {
             LocalDate.parse(startDate).atTime(23, 59)
         },
@@ -419,6 +414,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         isCompleted = isCompleted,
         reminderNote = description ?: "",
         hasReminder = hasReminder,
+        reminderTimeOffsetMins = reminderOffsetMins ?: DEFAULT_REMINDER_OFFSET_MINS,
         isImportant = isImportant,
         source = source
     )
@@ -434,14 +430,16 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         return mergeEditedEvent(stored, edited)
     }
 
+    private fun LocalDateTime.toHourMinute(): String = format(DateTimeFormatter.ISO_LOCAL_TIME).substring(0, 5)
+
     private fun Event.toEntity() = EventEntity(
         id = if (id.isNotBlank()) id else UUID.randomUUID().toString(),
         title = title,
         description = reminderNote,
         boardId = category.id,
         startDate = startTime.format(DateTimeFormatter.ISO_LOCAL_DATE),
-        startTime = startTime.format(DateTimeFormatter.ISO_LOCAL_TIME).substring(0, 5),
-        endTime = endTime.format(DateTimeFormatter.ISO_LOCAL_TIME).substring(0, 5),
+        startTime = startTime.toHourMinute(),
+        endTime = EventTimeRules.endWithinDay(startTime.toHourMinute(), endTime.toHourMinute()),
         isCompleted = isCompleted,
         hasReminder = hasReminder,
         isImportant = isImportant,

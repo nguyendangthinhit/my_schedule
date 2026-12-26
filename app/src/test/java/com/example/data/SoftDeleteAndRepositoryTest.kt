@@ -46,6 +46,36 @@ class SoftDeleteAndRepositoryTest {
         db.close()
     }
 
+    /**
+     * Đồng hồ điện thoại chậm hơn server: dòng vừa kéo về có `updated_at` ở "tương lai". Sửa hoặc xoá lúc đó vẫn
+     * phải mới hơn bản đang có, không thì server trả `stale` và thao tác của người dùng bị hoàn tác.
+     */
+    @Test
+    fun localWrites_areAlwaysNewerThanTheStoredRow() = runBlocking {
+        val server = 5_000L
+        testTimeProvider.currentTime = 1_000L
+        val dao = db.scheduleDao()
+        dao.insertBoard(BoardEntity(id = "b1", name = "Việc", colorHex = "#3B82F6", updatedAt = server))
+        dao.insertBoard(BoardEntity(id = "b2", name = "Khác", colorHex = "#3B82F6", updatedAt = server))
+        for (id in listOf("edit", "tick", "delete", "move")) {
+            dao.insertEvent(EventEntity(id = id, title = id, boardId = "b1", startDate = "2026-12-30", updatedAt = server))
+            dao.insertReminder(ReminderEntity(id = "r-$id", eventId = id, remindBeforeMinutes = 5, updatedAt = server))
+            dao.insertCompletion(EventCompletionEntity(id = "c-$id", eventId = id, occurrenceDate = "2026-12-30", updatedAt = server))
+        }
+
+        repository.updateEvent(dao.getEventById("edit")!!.copy(title = "mới"), listOf(ReminderEntity(eventId = "edit", remindBeforeMinutes = 60)))
+        repository.toggleEventCompletion("tick", "2026-12-30")
+        repository.deleteEventById("delete")
+        repository.deleteBoard(dao.getBoardById("b1")!!, migrateToBoardId = "b2")
+
+        val written = dao.getDirtyEvents().associate { it.id to it.updatedAt } +
+            dao.getDirtyReminders().filter { it.id == "r-edit" || it.id == "r-delete" }.associate { it.id to it.updatedAt } +
+            dao.getDirtyCompletions().filter { it.id == "c-tick" || it.id == "c-delete" }.associate { it.id to it.updatedAt } +
+            dao.getDirtyBoards().filter { it.id == "b1" }.associate { it.id to it.updatedAt }
+        assertEquals(setOf("edit", "tick", "delete", "move", "r-edit", "r-delete", "c-tick", "c-delete", "b1"), written.keys)
+        assertEquals(emptyMap<String, Long>(), written.filterValues { it <= server })
+    }
+
     @Test
     fun testCentralizedRepository_injectsTimestampAndDirtyFlag() = runBlocking {
         testTimeProvider.currentTime = 1234567L

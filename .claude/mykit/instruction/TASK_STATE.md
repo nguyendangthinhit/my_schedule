@@ -1,6 +1,13 @@
 # TASK_STATE
 
 ## Current task
+**12. Sửa app trước khi nối với agent lịch** — code xong 2026-12-24 (user yêu cầu từ repo `Agent`, sửa ở bản clone ổ D). Plan: `plans/261224-1720-fix-sync-before-calendar-agent/plan.md`.
+- Sự kiện từ 23 giờ trở đi lưu `end_time` nhỏ hơn `start_time` (23:30-00:30) nên agent lịch sẽ từ chối. Nay cắt về `23:59` lúc lưu và lúc đẩy (`util/EventTimeRules.kt`).
+- Mốc nhắc, dấu hoàn thành bị từ chối vì thiếu dòng cha thì kẹt mãi. Nay dòng có mã `parent_missing` được gửi lại mỗi lần đồng bộ (`SyncDao.clearParentMissingRejections`).
+- Review tìm thêm lỗi có từ trước, đã sửa: bấm hoàn thành/sửa sự kiện làm mốc nhắc về 15 phút; đồng hồ máy chậm thì sửa/xoá bị hoàn tác; quét QR nay gửi lại toàn bộ lịch; dấu hoàn thành đã bỏ tick từ trước v4; lỗi SQLite tạm thời làm mất dòng kéo về.
+- Kiểm chứng: 7 test mới trượt trên mã cũ, qua trên mã mới; toàn bộ `testDebugUnitTest` qua (93 test trong mã nguồn). Chưa cài lên máy.
+- Bản ổ C chưa có thay đổi này; ở đó có 1 commit chưa đẩy (`514786f`) nên cần gộp khi kéo về.
+
 **11. Sự kiện từ nguồn ngoài (Gmail...)** — code xong 2026-12-12. User hỏi đọc Gmail trong app; chọn **giữ thiết kế**: đọc Gmail là việc của Calendar_Asisstant ở repo `Agent` (hoãn), app chỉ nhận lịch qua đồng bộ.
 - App: `Event.source` + `sourceLabelOf` (`models/Event.kt`); danh sách sự kiện ở Home hiện "Từ Gmail"/"Từ Slack"... khi `source` khác `app`.
 - Sửa lỗi có từ trước: sửa sự kiện hoặc bấm hoàn thành dựng lại cả dòng từ model UI, làm `source` về `app`, mất `external_id`, `location`, `reminder_note`, `created_at`, cột lặp, rồi đẩy lên agent lịch. Nay chỉ chép các trường màn hình sửa được vào dòng đang có (`mergeEditedEvent` trong `ScheduleViewModel.kt`).

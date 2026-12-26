@@ -1,9 +1,11 @@
 package com.example.sync
 
-import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteConstraintException
 import android.util.Log
 import androidx.room.withTransaction
 import com.example.data.AppDatabase
+import com.example.data.SampleDataSeeder
+import com.example.data.entities.EventEntity
 import com.example.data.entities.SyncRejectionEntity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +51,7 @@ class SyncEngine internal constructor(
         val outcome = try {
             val api = apiFactory(creds)
             val stats = SyncStats()
+            db.syncDao().clearParentMissingRejections()
             tables.forEach { push(api, it, stats) }
             tables.forEach { pull(api, it, stats) }
             if (stats.pulledApplied > 0) onDataChanged()
@@ -74,8 +77,25 @@ class SyncEngine internal constructor(
 
     /** Lưu thông tin kết nối mới (từ mã QR) và đặt lại trạng thái để đồng bộ chạy lại từ đầu. */
     suspend fun connect(newCredentials: SyncCredentials) = RUN_LOCK.withLock {
+        markEverythingForPush()
         credentials.save(newCredentials)
         state.resetForNewConnection()
+    }
+
+    /**
+     * Database phía server có thể đã làm mới, khi đó dòng "đã đẩy" chỉ còn trên máy này: gửi lại hết. Server đã có thì
+     * trả `stale`, vô hại. Lịch mẫu cũ người dùng chưa động tới vẫn chỉ ở máy (AppDatabase.markSeedDataNotForSync).
+     */
+    private suspend fun markEverythingForPush() = db.withTransaction {
+        val dao = db.syncDao()
+        fun key(e: EventEntity) = listOf(e.title, e.startDate, e.startTime, e.endTime, e.boardId)
+        val samples = SampleDataSeeder.getSampleEvents().map(::key).toSet()
+        val localOnly = dao.cleanAppEvents().filter { key(it) in samples }.map { it.id }
+        dao.markBoardsDirty()
+        dao.markEventsDirtyExcept(localOnly)
+        dao.markRemindersDirtyExcept(localOnly)
+        dao.markCompletionsDirtyExcept(localOnly)
+        dao.clearAllRejections()
     }
 
     private suspend fun <E : Any> push(api: SyncApi, table: SyncTable<E>, stats: SyncStats) {
@@ -143,7 +163,7 @@ class SyncEngine internal constructor(
             apply(table, row, force, stats)
         } catch (e: IllegalArgumentException) {
             ApplyResult.INVALID
-        } catch (e: SQLiteException) {
+        } catch (e: SQLiteConstraintException) { // lỗi khác (đầy bộ nhớ...) phải dừng cả trang, không được mất dòng
             ApplyResult.INVALID
         }
         when (result) {
