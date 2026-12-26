@@ -42,7 +42,8 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 | `EventRepository` | Điểm ghi duy nhất: đặt `updated_at`, `dirty`; xóa mềm event + reminder + completion |
 | `ScheduleDao` | Truy vấn lọc `deleted_at IS NULL`, JOIN `boards` |
 | `AIChatViewModel` | Dựng prompt, gọi Gemini/Groq, failover, tách `schedule_json`/`delete_json`, `parsePastedSchedule` |
-| `AiConfigHelper` | Danh sách key, xoay key, catalog model, `isOverloadOrRateLimit` |
+| `AiConfigHelper` | Danh sách key, xoay key (`runWithKeys`), catalog model |
+| `AiErrorClassifier` | Phân loại lỗi AI (key sai, giới hạn, quá tải, khác), soạn câu báo, che key |
 | `AIScheduleContextHelper` | Đưa lịch Room vào prompt (mã E#), `answerDirectLocally` |
 | `NotificationHelper` | Đặt/hủy AlarmManager, `rescheduleAllAlarmsAndRefreshWidgets`; 3 kênh (sound, silent, important); `showImportantNotification` (heads-up + full-screen intent), `canUseFullScreenIntent` |
 
@@ -77,7 +78,7 @@ Xem `PROJECT_STATE.md`. Phần mô phỏng: `SampleDataSeeder` chỉ còn danh s
 3. File UI rất lớn: `CalendarScreen.kt` 2891, `AIStudyPlannerScreen.kt` 2341, `SettingsScreen.kt` 1710, `AIScreen.kt` 1609 dòng (rule dự án: <200 dòng).
 4. (đã xử lý 2026-11-21) không còn `fallbackToDestructiveMigration`; migration lỗi sẽ làm app báo lỗi.
 5. Không thấy `BOOT_COMPLETED` receiver trong `AndroidManifest.xml`; chuông chỉ đặt lại khi mở app (`MyApplication.onCreate`). Chưa kiểm chứng trên máy.
-6. `isOverloadOrRateLimit` coi 400/401/403 là lỗi cần chuyển/xoay.
+6. (đã xử lý 2026-12-26) lỗi AI phân loại bằng `AiErrorClassifier`.
 
 ## 13. Thứ tự nên đọc code
 `AppDatabase.kt` → `entities/*` → `ScheduleDao.kt` → `EventRepository.kt` → `MyApplication.kt` → `AppNavigation.kt`/`MainScreen.kt` → `NotificationHelper.kt` → `AiConfigHelper.kt` → `AIChatViewModel.kt` → `AIScheduleContextHelper.kt` → `widget/*`.

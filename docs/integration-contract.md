@@ -35,9 +35,9 @@ Phản hồi AI phải chứa khối đặc biệt để app đọc:
 |---|---|---|
 | Groq | `openai/gpt-oss-120b` (mặc định), `openai/gpt-oss-20b` | Llama/Mixtral đã bị gỡ |
 | Gemini | `gemini-3.5-flash-lite` (mặc định), dự phòng `gemini-3.1-flash-lite-preview`, `gemini-2.5-flash` | |
-- Lỗi 429/5xx (và cả 400/401/403, theo `isOverloadOrRateLimit`) → xoay sang key kế tiếp; hết key → chuyển nhà cung cấp; lỗi cuối cùng giữ lỗi gốc của nhà cung cấp được chọn.
+- Key sai/bị khoá (401, hoặc 400/403 có dấu hiệu lỗi key), 403, 413, 429, 502/503/504 → xoay sang key kế tiếp (`AiErrorClassifier.shouldTryNextKey`); lỗi 400 khác không thử key khác; hết key → chuyển nhà cung cấp; lỗi cuối cùng giữ lỗi gốc của nhà cung cấp được chọn.
 - Gemini 404/500/502/503/504 → thử model dự phòng kế tiếp.
-- Rủi ro đã biết: coi 400/401/403 là "quá tải" che mất lỗi key sai (`TEMP_AI_FIX_NOTES.md`).
+- Câu báo lỗi do `AiErrorClassifier.describe` soạn, che key có trong câu của máy chủ.
 
 ## 5. Bảo mật giữa hai bên
 - Key do người dùng nhập, lưu SharedPreferences dạng thô. Gemini truyền key qua query string.

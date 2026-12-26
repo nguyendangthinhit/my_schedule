@@ -1,6 +1,14 @@
 # TASK_STATE
 
 ## Current task
+**15. Báo đúng nguyên nhân lỗi AI** — code xong 2026-12-26 (user yêu cầu).
+- `util/AiErrorClassifier.kt` (mới) phân loại lỗi: key sai/hết hạn/bị khoá, chạm giới hạn, quá tải, lỗi khác. Câu báo nêu đúng nhà cung cấp; lỗi 400 không do key hiện câu của máy chủ thay vì "key sai".
+- Key sai có nhãn "🔴 Key không hợp lệ" trong bảng key (trước đây "Rate Limit"), bỏ nhãn khi lưu lại key. AI khác trả lời thay thì chú thích vẫn nói key đang sai.
+- `AiConfigHelper.runWithKeys` dùng chung cho Gemini và Groq: lỗi do nội dung yêu cầu thì không thử key khác; quá tải không gắn nhãn cho key.
+- Che key trong câu báo của máy chủ (Google chép nguyên key khi key bị khoá, review tìm ra); chú thích chuyển AI không kèm câu của máy chủ vì được lưu và gửi lại cho AI.
+- Kiểm chứng: `viewmodel/AiErrorReportingTest.kt` 12 test; 118 test qua, lint qua. Gửi key giả tới máy chủ thật 2026-12-26: Groq trả 401 `invalid_api_key`, Gemini trả 400 `API_KEY_INVALID`, khớp test. Ca key bị khoá dựa trên mẫu lỗi reviewer nêu, chưa gặp thật.
+- Chưa kiểm chứng: trên điện thoại. Chưa sửa: Study Planner và Weekly Review khi AI lỗi vẫn lặng lẽ dùng kết quả tính sẵn, không báo lý do.
+
 **14. Chuông của việc đã xong/đã xoá vẫn kêu** — code xong 2026-12-26 (user yêu cầu).
 - `NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets` nay huỷ chuông của mọi sự kiện đã xoá, đã hoàn thành, đã tắt nhắc hoặc thuộc danh mục đã xoá (`ScheduleDao.getEventIdsWithoutReminder`); sự kiện bị dời về trước thì huỷ chuông ở giờ cũ; có `Mutex` để các lượt không chạy chồng.
 - Tick, xoá sự kiện, xoá danh mục trong app và tick từ widget đều gọi hàm này. Các hàm đó trong `ScheduleViewModel` bắt buộc có `context` để không bị quên.

@@ -28,10 +28,10 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 ### Hàng rào AI: đã vá và user test tay đạt 2026-11-21
 - Đã làm (`viewmodel/AiProposalChecker.kt`, `AIChatViewModel.kt`, `AIScreen.kt`): báo mã xóa không khớp; cảnh báo trùng/đụng giờ khi thêm (trùng hệt thì bỏ tick sẵn); cảnh báo khi AI thiếu/sai ngày-giờ-tên; bỏ việc tự bịa lịch mẫu khi AI đã trả lời, lịch mẫu lúc AI lỗi có nhãn và không tick sẵn; thêm 25 test.
 - Còn lại: chưa kiểm tra lại lịch ngay lúc bấm "thêm" (chỉ kiểm lúc AI trả lời); người dùng vẫn tự tích được mục bị cảnh báo (chủ ý, không chặn cứng); AI vẫn có thể viết "đã cập nhật lịch" dù chỉ đề xuất (user chấp nhận, không cần xử lý gấp).
-- `ExampleRobolectricTest` (mẫu template) fail ngắt quãng `FileSystemAlreadyExistsException` sau khi biên dịch lại; chạy lại thì pass.
+- `ExampleRobolectricTest`, `WelcomeScreenScreenshotTest` fail ngắt quãng `FileSystemAlreadyExistsException` sau khi biên dịch lại; chạy lại thì pass.
 
-### Phân loại lỗi AI che lỗi thật (2026-11-05)
-- `isOverloadOrRateLimit` (`util/AiConfigHelper.kt:491`) coi cả 400/401/403 là cần xoay/chuyển; che lỗi key sai (`TEMP_AI_FIX_NOTES.md`).
+### ~~Phân loại lỗi AI che lỗi thật~~ — đã xử lý 2026-12-26
+- Thay bằng `util/AiErrorClassifier.kt`. Còn lại: Study Planner, Weekly Review không báo lý do khi AI lỗi.
 
 ### Test tự động mỏng (2026-11-20)
 - Chỉ có test cho migration, xóa mềm, chuỗi AI, parse dán. 3 file test mẫu template. Không CI. `androidTest` chưa rà. Thay đổi AI chưa test trên máy thật.
