@@ -18,6 +18,8 @@ import com.example.R
 import com.example.data.EventRepository
 import com.example.widget.WidgetUpdateHelper
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -263,7 +265,11 @@ object NotificationHelper {
         val epochMillis = reminderTime.atZone(DateUtils.EVENT_ZONE).toInstant().toEpochMilli()
         val nowMillis = System.currentTimeMillis()
 
-        if (epochMillis <= nowMillis) return // Event/Reminder already in the past
+        if (epochMillis <= nowMillis) {
+            // Mốc nhắc đã qua; sự kiện vừa bị dời thì chuông ở giờ cũ vẫn còn, phải huỷ
+            cancelEventReminder(context, eventId)
+            return
+        }
 
         val notifIntId = (eventId.hashCode() and 0x7FFFFFFF)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -312,21 +318,29 @@ object NotificationHelper {
     }
 
     /**
-     * Reschedules all alarms for active events/reminders from Room, cancels alarms for soft-deleted events,
-     * and refreshes all 3 widgets. Called after event edit/delete and once upon app startup after migration.
+     * Reschedules all alarms for active events/reminders from Room, cancels alarms for deleted, completed or
+     * reminder-off events, and refreshes all 3 widgets. Called after every tick/edit/delete, sync, boot and app start.
+     * Only one pass runs at a time: a pass that read its list before a tick could re-arm the alarm just cancelled.
      */
     suspend fun rescheduleAllAlarmsAndRefreshWidgets(
         context: Context,
         repository: EventRepository
+    ) = rescheduleLock.withLock { rescheduleAll(context, repository) }
+
+    private val rescheduleLock = Mutex()
+
+    private suspend fun rescheduleAll(
+        context: Context,
+        repository: EventRepository
     ) = withContext(Dispatchers.IO) {
-        // 1. Cancel alarms for all soft-deleted events
-        val deletedEventIds = try {
-            repository.getAllSoftDeletedEventIds()
+        // 1. Cancel alarms of events that are deleted, completed or no longer have a reminder
+        val silentEventIds = try {
+            repository.getEventIdsWithoutReminder()
         } catch (e: Exception) {
             emptyList()
         }
-        for (deletedId in deletedEventIds) {
-            cancelEventReminder(context, deletedId)
+        for (eventId in silentEventIds) {
+            cancelEventReminder(context, eventId)
         }
 
         // 2. Schedule reminders for all active events that have reminders enabled and are not completed

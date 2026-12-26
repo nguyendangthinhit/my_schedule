@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -42,6 +43,7 @@ fun HomeScreen(
     onNavigateToAddEvent: () -> Unit = {},
     onNavigateToEditEvent: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     val allEvents by viewModel.events.collectAsState()
     val selectedDate by viewModel.selectedDate.collectAsState()
     val categories by viewModel.categories.collectAsState()
@@ -160,8 +162,8 @@ fun HomeScreen(
                 items(filteredEvents, key = { it.id }) { event ->
                     TaskEventItem(
                         event = event,
-                        onToggleCompletion = { viewModel.toggleEventCompletion(event) },
-                        onDelete = { viewModel.deleteEvent(event.id) },
+                        onToggleCompletion = { viewModel.toggleEventCompletion(event, context) },
+                        onDelete = { viewModel.deleteEvent(event.id, context) },
                         onEdit = { onNavigateToEditEvent(event.id) }
                     )
                     Spacer(modifier = Modifier.height(10.dp))

@@ -124,7 +124,7 @@ fun CalendarScreen(
                         weatherMap = effectiveWeatherMap,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
-                        onToggleCompletion = { viewModel.toggleEventCompletion(it) }
+                        onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
                     )
                 }
                 CalendarViewMode.WEEK -> {
@@ -135,7 +135,7 @@ fun CalendarScreen(
                         weatherMap = effectiveWeatherMap,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
-                        onToggleCompletion = { viewModel.toggleEventCompletion(it) }
+                        onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
                     )
                 }
                 CalendarViewMode.MONTH -> {
@@ -164,7 +164,7 @@ fun CalendarScreen(
                             activeDate = activeDate.plusMonths(1)
                         },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
-                        onToggleCompletion = { viewModel.toggleEventCompletion(it) }
+                        onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
                     )
                 }
             }
@@ -245,7 +245,7 @@ fun CalendarScreen(
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 IconButton(
                                                     onClick = {
-                                                        viewModel.deleteEvent(evt.id)
+                                                        viewModel.deleteEvent(evt.id, context)
                                                         if (dayEvents.size <= 1) showDeleteDialog = false
                                                     },
                                                     modifier = Modifier.size(28.dp)
@@ -269,7 +269,7 @@ fun CalendarScreen(
                     if (dayEvents.isNotEmpty()) {
                         TextButton(
                             onClick = {
-                                viewModel.deleteEvents(dayEvents.map { it.id })
+                                viewModel.deleteEvents(dayEvents.map { it.id }, context)
                                 showDeleteDialog = false
                             }
                         ) {
@@ -414,7 +414,7 @@ fun CalendarScreen(
                         showDeleteDialog = true
                     }
                 },
-                onToggleCompletion = { viewModel.toggleEventCompletion(it) }
+                onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
             )
         }
     }

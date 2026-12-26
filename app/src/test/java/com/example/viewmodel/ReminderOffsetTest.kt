@@ -72,7 +72,7 @@ class ReminderOffsetTest {
 
     @Test
     fun ticking_changesOnlyCompletion() = runBlocking {
-        viewModel.toggleEventCompletion(shown())
+        viewModel.toggleEventCompletion(shown(), ApplicationProvider.getApplicationContext())
         waitForStored { it.isCompleted }
         assertEquals(listOf(1440), repository.getRemindersForEvent("e1").map { it.remindBeforeMinutes })
         val stored = repository.getEventById("e1")!!

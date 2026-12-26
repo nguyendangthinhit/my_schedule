@@ -381,12 +381,94 @@ class SoftDeleteAndRepositoryTest {
         // Run rescheduleAllAlarmsAndRefreshWidgets
         NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
 
-        val softDeletedIds = repository.getAllSoftDeletedEventIds()
-        assertTrue(softDeletedIds.contains(deletedEventId))
-        assertFalse(softDeletedIds.contains(activeEventId))
+        val silentIds = repository.getEventIdsWithoutReminder()
+        assertTrue(silentIds.contains(deletedEventId))
+        assertFalse(silentIds.contains(activeEventId))
 
         val activeList = repository.getAllActiveEventsWithReminders()
         assertEquals(1, activeList.size)
         assertEquals(activeEventId, activeList[0].id)
+    }
+
+    private suspend fun insertCompletionRow(id: String, date: String = "2026-12-30", isCompleted: Boolean = true, deletedAt: Long? = null) =
+        db.scheduleDao().insertCompletion(
+            EventCompletionEntity(
+                id = id, eventId = "e1", occurrenceDate = date, isCompleted = isCompleted,
+                completedAt = 5_000L, updatedAt = 5_000L, deletedAt = deletedAt, dirty = false
+            )
+        )
+
+    private suspend fun seedCompletedEvent() {
+        db.scheduleDao().insertBoard(BoardEntity(id = "b1", name = "Việc", colorHex = "#3B82F6"))
+        db.scheduleDao().insertEvent(EventEntity(id = "e1", title = "Họp", boardId = "b1", startDate = "2026-12-30", isCompleted = true))
+    }
+
+    private suspend fun liveCompletionIds() = db.scheduleDao().getAllCompletions().first().map { it.id }.toSet()
+
+    /** Agent và người dùng cùng đánh dấu xong: hai dòng cho một ngày. Bỏ tick phải xoá mềm cả hai, không đụng ngày khác. */
+    private fun assertUntickRemovesEveryRowOfThatDate(untick: suspend () -> Unit) = runBlocking {
+        seedCompletedEvent()
+        insertCompletionRow("from-agent")
+        insertCompletionRow("from-app")
+        insertCompletionRow("other-day", date = "2026-12-31")
+
+        untick()
+
+        assertEquals(setOf("other-day"), liveCompletionIds())
+        val dirty = db.scheduleDao().getDirtyCompletions()
+        assertEquals(setOf("from-agent", "from-app"), dirty.map { it.id }.toSet())
+        for (row in dirty) {
+            assertNotNull(row.deletedAt)
+            assertFalse(row.isCompleted)
+            assertTrue("updated_at phải tăng", row.updatedAt > 5_000L)
+        }
+    }
+
+    @Test
+    fun setCompletionFalse_removesEveryRowOfThatDate() =
+        assertUntickRemovesEveryRowOfThatDate { repository.setCompletion("e1", "2026-12-30", false) }
+
+    @Test
+    fun toggleCompletionOff_removesEveryRowOfThatDate() =
+        assertUntickRemovesEveryRowOfThatDate { repository.toggleCompletion("e1", "2026-12-30") }
+
+    @Test
+    fun tickAgain_reusesTheLiveRowInsteadOfRevivingADeletedOne() = runBlocking {
+        seedCompletedEvent()
+        insertCompletionRow("a-deleted", isCompleted = false, deletedAt = 5_000L)
+        insertCompletionRow("b-live")
+
+        repository.setCompletion("e1", "2026-12-30", true)
+
+        assertEquals(setOf("b-live"), liveCompletionIds())
+    }
+
+    /** Dòng bỏ tick từ trước Room v4 chỉ có `is_completed = 0`, không có `deleted_at`; không được chọn thay dòng đang tick. */
+    @Test
+    fun toggleOff_ignoresOldUntickedRowWithoutDeletedAt() = runBlocking {
+        seedCompletedEvent()
+        insertCompletionRow("a-old-unticked", isCompleted = false)
+        insertCompletionRow("b-live")
+
+        repository.toggleCompletion("e1", "2026-12-30")
+
+        assertTrue(db.scheduleDao().getAllCompletions().first().none { it.isCompleted })
+    }
+
+    /**
+     * Agent đánh dấu lại làm sống dòng đã xoá trên server, app mới kéo về `events` chứ chưa kéo dòng hoàn thành.
+     * Bỏ tick lúc đó phải đẩy lại dòng đã xoá với `updated_at` mới, không thì lần kéo sau dấu tick quay lại.
+     */
+    @Test
+    fun untick_restampsAnAlreadyDeletedRowSoItWinsOverTheServer() = runBlocking {
+        seedCompletedEvent()
+        insertCompletionRow("deleted", isCompleted = false, deletedAt = 5_000L)
+
+        repository.setCompletion("e1", "2026-12-30", false)
+
+        val row = db.scheduleDao().getDirtyCompletions().single()
+        assertEquals("deleted", row.id)
+        assertNotNull(row.deletedAt)
+        assertTrue("updated_at phải tăng", row.updatedAt > 5_000L)
     }
 }

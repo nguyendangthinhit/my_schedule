@@ -230,29 +230,15 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         _syncResult.value = null
     }
 
-    fun toggleEventCompletion(event: Event, context: Context? = null) {
+    // Các hàm dưới bắt buộc có `context`: thiếu nó thì chuông của việc đã xong/đã xoá vẫn kêu và widget không đổi.
+    fun toggleEventCompletion(event: Event, context: Context) {
         // If it's a holiday event, skip
         if (event.category.id == EventCategory.HOLIDAY.id) return
 
         val newCompleted = !event.isCompleted
         viewModelScope.launch {
             repository.setEventCompletion(event.id, event.startTime.toLocalDate().toString(), newCompleted)
-            if (context != null) {
-                com.example.widget.WidgetUpdateHelper.updateAllWidgets(context)
-                if (newCompleted) {
-                    NotificationHelper.cancelEventReminder(context, event.id)
-                } else if (event.hasReminder) {
-                    NotificationHelper.scheduleEventReminder(
-                        context = context,
-                        eventId = event.id,
-                        title = event.title,
-                        note = event.reminderNote,
-                        startTime = event.startTime,
-                        offsetMinutes = event.reminderTimeOffsetMins,
-                        isImportant = event.isImportant
-                    )
-                }
-            }
+            NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
         }
     }
 
@@ -316,14 +302,12 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         }
     }
 
-    fun deleteEvent(eventId: String, context: Context? = null) {
+    fun deleteEvent(eventId: String, context: Context) {
         viewModelScope.launch {
             val event = events.value.find { it.id == eventId }
             if (event != null && event.category.id != EventCategory.HOLIDAY.id) {
                 repository.deleteEvent(event.toEntity())
-                if (context != null) {
-                    NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
-                }
+                NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
             }
         }
     }
@@ -341,20 +325,18 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         return newCategory
     }
 
-    fun deleteCategory(categoryId: String, context: Context? = null) {
+    fun deleteCategory(categoryId: String, context: Context) {
         if (categoryId == DefaultBoards.BOARD_HOLIDAY_ID) return // Protect locked holiday category
         viewModelScope.launch {
             val category = categories.value.find { it.id == categoryId }
             if (category != null && !category.isLocked) {
                 repository.deleteBoard(category.toEntity())
-                if (context != null) {
-                    NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
-                }
+                NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
             }
         }
     }
 
-    fun deleteEvents(eventIds: Collection<String>, context: Context? = null) {
+    fun deleteEvents(eventIds: Collection<String>, context: Context) {
         viewModelScope.launch {
             eventIds.forEach { id ->
                 val event = events.value.find { it.id == id }
@@ -362,9 +344,7 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
                     repository.deleteEvent(event.toEntity())
                 }
             }
-            if (context != null) {
-                NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
-            }
+            NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(context, repository)
         }
     }
 

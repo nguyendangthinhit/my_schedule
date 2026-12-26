@@ -87,7 +87,7 @@ class ImportantEventActivity : ComponentActivity() {
     private fun complete(eventId: String, date: String, notifId: Int) {
         lifecycleScope.launch {
             try {
-                (applicationContext as MyApplication).repository.toggleEventCompletion(eventId, date)
+                (applicationContext as MyApplication).repository.setEventCompletion(eventId, date, true)
                 NotificationHelper.cancelEventReminder(applicationContext, eventId)
                 com.example.widget.WidgetUpdateHelper.updateAllWidgets(applicationContext)
             } catch (_: Exception) {}

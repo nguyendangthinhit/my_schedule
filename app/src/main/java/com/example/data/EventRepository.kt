@@ -99,8 +99,8 @@ class EventRepository internal constructor(
     suspend fun getAllActiveEventsWithReminders(): List<EventEntity> =
         scheduleDao.getAllActiveEventsWithReminders()
 
-    suspend fun getAllSoftDeletedEventIds(): List<String> =
-        scheduleDao.getAllSoftDeletedEventIds()
+    suspend fun getEventIdsWithoutReminder(): List<String> =
+        scheduleDao.getEventIdsWithoutReminder()
 
     suspend fun insertEvent(event: EventEntity, reminders: List<ReminderEntity>): String {
         val now = timeProvider.currentTimeMillis()
@@ -209,104 +209,30 @@ class EventRepository internal constructor(
     // ==========================================
     /**
      * Toggles completion for a specific event on a specific date.
-     * If the completion already exists (even if soft-deleted), it revives it on check,
-     * or soft-deletes it on uncheck. This prevents duplicate rows under unique constraints.
+     * Checking reuses the existing row (even a soft-deleted one); unchecking soft-deletes every row of
+     * that date, because the calendar agent and the user may each have created one.
      */
     suspend fun toggleCompletion(eventId: String, date: String) {
-        val now = timeProvider.currentTimeMillis()
         val completion = scheduleDao.getCompletionIncludeDeleted(eventId, date)
-        if (completion != null) {
-            if (completion.deletedAt == null && completion.isCompleted) {
-                // Currently completed -> Untick (soft-delete)
-                scheduleDao.insertCompletion(
-                    completion.copy(
-                        isCompleted = false,
-                        deletedAt = now,
-                        updatedAt = stampAfter(completion.updatedAt, now),
-                        dirty = true
-                    )
-                )
-            } else {
-                // Currently unticked or soft-deleted -> Revive!
-                scheduleDao.insertCompletion(
-                    completion.copy(
-                        isCompleted = true,
-                        completedAt = now,
-                        updatedAt = stampAfter(completion.updatedAt, now),
-                        deletedAt = null,
-                        dirty = true
-                    )
-                )
-            }
-        } else {
-            // First time completing this date
-            scheduleDao.insertCompletion(
-                EventCompletionEntity(
-                    eventId = eventId,
-                    occurrenceDate = date,
-                    isCompleted = true,
-                    completedAt = now,
-                    updatedAt = now,
-                    deletedAt = null,
-                    dirty = true
-                )
-            )
-        }
-        onLocalWrite()
+        val isTicked = completion != null && completion.deletedAt == null && completion.isCompleted
+        setCompletion(eventId, date, !isTicked)
     }
 
     suspend fun setCompletion(eventId: String, date: String, isCompleted: Boolean) {
         val now = timeProvider.currentTimeMillis()
-        val completion = scheduleDao.getCompletionIncludeDeleted(eventId, date)
-        if (completion != null) {
-            if (isCompleted) {
-                // Revive if needed
-                scheduleDao.insertCompletion(
-                    completion.copy(
-                        isCompleted = true,
-                        completedAt = now,
-                        updatedAt = stampAfter(completion.updatedAt, now),
-                        deletedAt = null,
-                        dirty = true
-                    )
+        if (isCompleted) {
+            val existing = scheduleDao.getCompletionIncludeDeleted(eventId, date)
+            scheduleDao.insertCompletion(
+                (existing ?: EventCompletionEntity(eventId = eventId, occurrenceDate = date)).copy(
+                    isCompleted = true,
+                    completedAt = now,
+                    updatedAt = stampAfter(existing?.updatedAt, now),
+                    deletedAt = null,
+                    dirty = true
                 )
-            } else {
-                // Soft delete
-                scheduleDao.insertCompletion(
-                    completion.copy(
-                        isCompleted = false,
-                        deletedAt = now,
-                        updatedAt = stampAfter(completion.updatedAt, now),
-                        dirty = true
-                    )
-                )
-            }
+            )
         } else {
-            if (isCompleted) {
-                scheduleDao.insertCompletion(
-                    EventCompletionEntity(
-                        eventId = eventId,
-                        occurrenceDate = date,
-                        isCompleted = true,
-                        completedAt = now,
-                        updatedAt = now,
-                        deletedAt = null,
-                        dirty = true
-                    )
-                )
-            } else {
-                scheduleDao.insertCompletion(
-                    EventCompletionEntity(
-                        eventId = eventId,
-                        occurrenceDate = date,
-                        isCompleted = false,
-                        completedAt = now,
-                        updatedAt = now,
-                        deletedAt = now,
-                        dirty = true
-                    )
-                )
-            }
+            scheduleDao.softDeleteCompletionsOnDate(eventId, date, now)
         }
         onLocalWrite()
     }

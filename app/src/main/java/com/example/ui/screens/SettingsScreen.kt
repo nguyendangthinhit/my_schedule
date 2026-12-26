@@ -1003,7 +1003,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.deleteCategory(cat.id)
+                        viewModel.deleteCategory(cat.id, context)
                         categoryToDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),

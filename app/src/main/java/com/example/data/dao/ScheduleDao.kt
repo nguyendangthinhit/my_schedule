@@ -88,8 +88,13 @@ internal interface ScheduleDao {
     """)
     suspend fun getAllActiveEventsWithReminders(): List<EventEntity>
 
-    @Query("SELECT id FROM events WHERE deleted_at IS NOT NULL")
-    suspend fun getAllSoftDeletedEventIds(): List<String>
+    /** Sự kiện không được kêu chuông: đã xoá (kể cả danh mục đã xoá), đã hoàn thành hoặc đã tắt nhắc. */
+    @Query("""
+        SELECT id FROM events
+        WHERE deleted_at IS NOT NULL OR is_completed = 1 OR has_reminder = 0
+          OR board_id IN (SELECT id FROM boards WHERE deleted_at IS NOT NULL)
+    """)
+    suspend fun getEventIdsWithoutReminder(): List<String>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertEvent(event: EventEntity)
@@ -178,7 +183,14 @@ internal interface ScheduleDao {
     """)
     suspend fun getCompletion(eventId: String, date: String): EventCompletionEntity?
 
-    @Query("SELECT * FROM event_completions WHERE event_id = :eventId AND occurrence_date = :date LIMIT 1")
+    /**
+     * Một ngày có thể có nhiều dòng (agent lịch và người dùng cùng đánh dấu): ưu tiên dòng đang tick, rồi dòng chưa
+     * xoá, để đánh dấu lại không làm sống thêm dòng thứ hai.
+     */
+    @Query("""
+        SELECT * FROM event_completions WHERE event_id = :eventId AND occurrence_date = :date
+        ORDER BY deleted_at IS NOT NULL, is_completed DESC, id LIMIT 1
+    """)
     suspend fun getCompletionIncludeDeleted(eventId: String, date: String): EventCompletionEntity?
 
     @Query("""
@@ -213,6 +225,16 @@ internal interface ScheduleDao {
 
     @Query("UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) WHERE event_id = :eventId AND deleted_at IS NULL")
     suspend fun softDeleteCompletionsForEvent(eventId: String, now: Long)
+
+    /**
+     * Bỏ tick một ngày: xoá mềm mọi dòng của ngày đó, không chỉ một dòng. Dòng đã xoá cũng được đóng dấu lại, vì
+     * agent lịch có thể vừa làm sống nó trên server mà app chưa kéo về.
+     */
+    @Query("""
+        UPDATE event_completions SET is_completed = 0, deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1)
+        WHERE event_id = :eventId AND occurrence_date = :date
+    """)
+    suspend fun softDeleteCompletionsOnDate(eventId: String, date: String, now: Long)
 
     @Query("""
         UPDATE event_completions SET deleted_at = :now, dirty = 1, updated_at = MAX(:now, updated_at + 1) 

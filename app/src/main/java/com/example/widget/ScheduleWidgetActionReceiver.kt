@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.example.MainActivity
 import com.example.MyApplication
+import com.example.util.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -28,9 +29,14 @@ class ScheduleWidgetActionReceiver : BroadcastReceiver() {
                 if (eventId.isNotBlank() && !eventId.startsWith("holiday_")) {
                     val app = context.applicationContext as MyApplication
                     val todayStr = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    val pending: PendingResult? = goAsync() // null khi gọi trực tiếp (ví dụ trong test)
                     CoroutineScope(Dispatchers.IO).launch {
-                        app.repository.toggleEventCompletion(eventId, todayStr)
-                        WidgetUpdateHelper.updateAllWidgets(context)
+                        try {
+                            app.repository.toggleEventCompletion(eventId, todayStr)
+                            NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(app, app.repository)
+                        } finally {
+                            pending?.finish()
+                        }
                     }
                 }
             }
