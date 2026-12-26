@@ -773,7 +773,7 @@ fun AIScreen(
                                 keyInfos.forEachIndexed { idx, info ->
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
-                                        color = if (info.isRateLimited) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                        color = if (info.hasProblem) Color(0xFFFEF2F2) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -787,10 +787,10 @@ fun AIScreen(
                                                 fontWeight = FontWeight.Medium
                                             )
                                             Text(
-                                                text = if (info.isRateLimited) "🔴 Rate Limit" else "🟢 Sẵn sàng",
+                                                text = info.statusLabel,
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (info.isRateLimited) Color(0xFFDC2626) else Color(0xFF059669)
+                                                color = if (info.hasProblem) Color(0xFFDC2626) else Color(0xFF059669)
                                             )
                                         }
                                     }

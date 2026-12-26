@@ -26,11 +26,23 @@ data class ApiKeyInfo(
     val key: String,
     val isRateLimited: Boolean = false,
     val rateLimitedUntil: Long = 0L,
+    /** Lần gọi gần nhất nhà cung cấp từ chối key này (sai, hết hạn, bị thu hồi). */
+    val isInvalid: Boolean = false,
     val isFromBuildConfig: Boolean = false,
     val provider: AiProvider = AiProvider.GEMINI
 ) {
     val maskedKey: String
         get() = if (key.length > 8) "${key.take(4)}...${key.takeLast(4)}" else key
+
+    val hasProblem: Boolean
+        get() = isInvalid || isRateLimited
+
+    val statusLabel: String
+        get() = when {
+            isInvalid -> "🔴 Key không hợp lệ"
+            isRateLimited -> "🔴 Rate Limit"
+            else -> "🟢 Sẵn sàng"
+        }
 }
 
 object AiConfigHelper {
@@ -86,6 +98,7 @@ object AiConfigHelper {
     private var inMemoryGroqKeys: List<String>? = null
 
     private val rateLimitedKeys = ConcurrentHashMap<String, Long>() // Key -> Expiration timestamp
+    private val invalidKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val activeGeminiKeyIndex = AtomicInteger(0)
     private val activeGroqKeyIndex = AtomicInteger(0)
 
@@ -156,6 +169,7 @@ object AiConfigHelper {
     fun saveRawKeysInput(context: Context, rawInput: String) {
         val parsedKeys = parseKeysString(rawInput)
         inMemoryGeminiKeys = parsedKeys
+        invalidKeys.removeAll(parsedKeys.toSet())
         activeGeminiKeyIndex.set(0)
 
         val joined = parsedKeys.joinToString("\n")
@@ -225,20 +239,6 @@ object AiConfigHelper {
         return keys[fallbackIdx]
     }
 
-    fun rotateToNextKey(context: Context? = null, currentFailedKey: String? = null): String {
-        if (!currentFailedKey.isNullOrBlank()) {
-            markKeyAsRateLimited(currentFailedKey)
-        }
-
-        val keys = getAllConfiguredKeys(context)
-        if (keys.isEmpty()) return ""
-
-        val nextIdx = activeGeminiKeyIndex.incrementAndGet() % keys.size
-        val newKey = keys[nextIdx]
-        Log.i(TAG, "Rotated Gemini API key to index $nextIdx")
-        return newKey
-    }
-
     // -------------------------------------------------------------
     // Groq Keys Management
     // -------------------------------------------------------------
@@ -251,6 +251,7 @@ object AiConfigHelper {
     fun saveRawGroqKeysInput(context: Context, rawInput: String) {
         val parsedKeys = parseKeysString(rawInput)
         inMemoryGroqKeys = parsedKeys
+        invalidKeys.removeAll(parsedKeys.toSet())
         activeGroqKeyIndex.set(0)
 
         val joined = parsedKeys.joinToString("\n")
@@ -310,20 +311,6 @@ object AiConfigHelper {
 
         val fallbackIdx = activeGroqKeyIndex.get() % keys.size
         return keys[fallbackIdx]
-    }
-
-    fun rotateToNextGroqKey(context: Context? = null, currentFailedKey: String? = null): String {
-        if (!currentFailedKey.isNullOrBlank()) {
-            markKeyAsRateLimited(currentFailedKey)
-        }
-
-        val keys = getAllConfiguredGroqKeys(context)
-        if (keys.isEmpty()) return ""
-
-        val nextIdx = activeGroqKeyIndex.incrementAndGet() % keys.size
-        val newKey = keys[nextIdx]
-        Log.i(TAG, "Rotated Groq API key to index $nextIdx")
-        return newKey
     }
 
     // -------------------------------------------------------------
@@ -399,17 +386,11 @@ object AiConfigHelper {
                 key = key,
                 isRateLimited = isBlocked,
                 rateLimitedUntil = blockedUntil,
+                isInvalid = key in invalidKeys,
                 isFromBuildConfig = isBuildKey,
                 provider = provider
             )
         }
-    }
-
-    fun markKeyAsRateLimited(key: String, cooldownMs: Long = RATE_LIMIT_COOLDOWN_MS) {
-        if (key.isBlank()) return
-        val until = System.currentTimeMillis() + cooldownMs
-        rateLimitedKeys[key] = until
-        Log.w(TAG, "Marked a key as rate-limited until $until")
     }
 
     // -------------------------------------------------------------
@@ -419,93 +400,47 @@ object AiConfigHelper {
     suspend fun <T> executeWithKeyRotation(
         context: Context? = null,
         block: suspend (apiKey: String) -> T
-    ): T {
-        val keys = getAllConfiguredKeys(context)
-        if (keys.isEmpty()) {
-            return block("")
-        }
-
-        var lastException: Exception? = null
-        val attemptsCount = keys.size
-
-        for (attempt in 0 until attemptsCount) {
-            val currentKey = getEffectiveApiKey(context)
-            if (currentKey.isBlank()) break
-
-            try {
-                val result = block(currentKey)
-                rateLimitedKeys.remove(currentKey)
-                return result
-            } catch (e: Exception) {
-                lastException = e
-                if (isOverloadOrRateLimit(e) && attemptsCount > 1 && attempt < attemptsCount - 1) {
-                    Log.w(TAG, "Gemini key hit error (${e.message}). Rotating to next key...")
-                    rotateToNextKey(context, currentKey)
-                } else {
-                    throw e
-                }
-            }
-        }
-
-        throw lastException ?: IllegalStateException("Tất cả Gemini API keys đều bị lỗi hoặc không khả dụng.")
-    }
+    ): T = runWithKeys("Gemini", getAllConfiguredKeys(context), activeGeminiKeyIndex, block)
 
     suspend fun <T> executeGroqWithKeyRotation(
         context: Context? = null,
         block: suspend (apiKey: String) -> T
-    ): T {
-        val keys = getAllConfiguredGroqKeys(context)
-        if (keys.isEmpty()) {
-            return block("")
-        }
-
-        var lastException: Exception? = null
-        val attemptsCount = keys.size
-
-        for (attempt in 0 until attemptsCount) {
-            val currentKey = getEffectiveGroqKey(context)
-            if (currentKey.isBlank()) break
-
-            try {
-                val result = block(currentKey)
-                rateLimitedKeys.remove(currentKey)
-                return result
-            } catch (e: Exception) {
-                lastException = e
-                if (isOverloadOrRateLimit(e) && attemptsCount > 1 && attempt < attemptsCount - 1) {
-                    Log.w(TAG, "Groq key hit error (${e.message}). Rotating to next key...")
-                    rotateToNextGroqKey(context, currentKey)
-                } else {
-                    throw e
-                }
-            }
-        }
-
-        throw lastException ?: IllegalStateException("Tất cả Groq API keys đều bị lỗi hoặc không khả dụng.")
-    }
+    ): T = runWithKeys("Groq", getAllConfiguredGroqKeys(context), activeGroqKeyIndex, block)
 
     /**
-     * Checks if error is caused by rate-limiting (429), server high-load/overload (503/502/504),
-     * or authentication issues (401/400).
+     * Thử lần lượt từng key: key đang dùng trước, key bị giới hạn hoặc bị từ chối sau cùng.
+     * Mọi key đều lỗi thì ném lỗi không phải "key sai" nếu có, vì ít nhất một key vẫn dùng được.
      */
-    fun isOverloadOrRateLimit(e: Exception): Boolean {
-        if (e is retrofit2.HttpException) {
-            val code = e.code()
-            if (code == 429 || code == 413 || code == 503 || code == 502 || code == 504 || code == 403 || code == 401 || code == 400) {
-                return true
+    private suspend fun <T> runWithKeys(
+        label: String,
+        keys: List<String>,
+        activeIndex: AtomicInteger,
+        block: suspend (apiKey: String) -> T
+    ): T {
+        if (keys.isEmpty()) return block("")
+
+        val now = System.currentTimeMillis()
+        val start = activeIndex.get() % keys.size
+        val ordered = (keys.drop(start) + keys.take(start))
+            .sortedBy { it in invalidKeys || (rateLimitedKeys[it] ?: 0L) > now }
+
+        val errors = mutableListOf<Exception>()
+        for (key in ordered) {
+            try {
+                val result = block(key)
+                rateLimitedKeys.remove(key)
+                invalidKeys.remove(key)
+                activeIndex.set(keys.indexOf(key))
+                return result
+            } catch (e: Exception) {
+                if (!AiErrorClassifier.shouldTryNextKey(e)) throw e
+                errors += e
+                val kind = AiErrorClassifier.kindOf(e)
+                if (kind == AiErrorKind.INVALID_KEY) invalidKeys += key
+                if (kind == AiErrorKind.RATE_LIMIT) rateLimitedKeys[key] = System.currentTimeMillis() + RATE_LIMIT_COOLDOWN_MS
+                Log.w(TAG, "$label key failed: $kind (${e.message})")
             }
         }
-        val msg = e.message ?: ""
-        return msg.contains("429") ||
-                msg.contains("503") ||
-                msg.contains("overloaded", ignoreCase = true) ||
-                msg.contains("high load", ignoreCase = true) ||
-                msg.contains("RESOURCE_EXHAUSTED", ignoreCase = true) ||
-                msg.contains("Quota exceeded", ignoreCase = true) ||
-                msg.contains("Service Unavailable", ignoreCase = true)
-    }
-
-    fun isRateLimitOrKeyError(e: Exception): Boolean {
-        return isOverloadOrRateLimit(e)
+        throw errors.firstOrNull { AiErrorClassifier.kindOf(it) != AiErrorKind.INVALID_KEY } ?: errors.first()
     }
 }

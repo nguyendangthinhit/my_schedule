@@ -18,6 +18,7 @@ import com.example.network.GroqApiService
 import com.example.network.GroqChatRequest
 import com.example.network.GroqMessage
 import com.example.util.AiConfigHelper
+import com.example.util.AiErrorClassifier
 import com.example.util.AiModelInfo
 import com.example.util.AiProvider
 import com.example.util.AIScheduleContextHelper
@@ -507,7 +508,9 @@ class AIChatViewModel(
                             }
                         }
                         if (attempt.provider != provider || attempt.id != modelToUse) {
-                            failoverNote = "\n\n*(⚡ Chú thích: ${attempt.displayName} được dùng thay thế vì model bạn chọn đang bị giới hạn hoặc gặp lỗi, hệ thống đã tự động chuyển.)*"
+                            val reason = (firstError as? HttpException)?.let { AiErrorClassifier.describe(it, provider, withServerMessage = false) }
+                                ?: "Model bạn chọn gặp lỗi."
+                            failoverNote = "\n\n*(⚡ Chú thích: hệ thống đã tự động chuyển sang ${attempt.displayName}. $reason)*"
                         }
                         succeeded = true
                         break
@@ -551,35 +554,7 @@ class AIChatViewModel(
                 var errorDesc = "Lỗi kết nối AI: ${e.localizedMessage ?: "Vui lòng thử lại"}"
 
                 if (e is HttpException) {
-                    val code = e.code()
-                    val errorBody = try {
-                        e.response()?.errorBody()?.string()
-                    } catch (ex: Exception) {
-                        null
-                    }
-
-                    var serverMsg = ""
-                    if (!errorBody.isNullOrBlank()) {
-                        try {
-                            val json = JSONObject(errorBody)
-                            if (json.has("error")) {
-                                val errObj = json.getJSONObject("error")
-                                serverMsg = errObj.optString("message", "")
-                            }
-                        } catch (_: Exception) {
-                            serverMsg = errorBody
-                        }
-                    }
-
-                    if (code == 503 || serverMsg.contains("overloaded", ignoreCase = true) || serverMsg.contains("Service Unavailable", ignoreCase = true)) {
-                        errorDesc = "Máy chủ Google Gemini đang gặp tình trạng quá tải (HTTP 503 Overloaded). Khuyên bạn nên bấm vào biểu tượng ⚙️/🔑 ở góc trên để chuyển sang mô hình Groq GPT-OSS 120B (miễn phí, tốc độ LPU cực nhanh, không bao giờ bị nghẽn tải server) hoặc chọn Gemini 3.1 Flash Lite!"
-                    } else if (code == 401 || code == 400 || serverMsg.contains("API key", ignoreCase = true) || serverMsg.contains("UNAUTHENTICATED", ignoreCase = true) || serverMsg.contains("API_KEY_INVALID", ignoreCase = true)) {
-                        errorDesc = "Lỗi xác thực (401/400): API Key chưa chính xác hoặc đã hết hạn. Vui lòng bấm vào biểu tượng 🔑 ở góc phải trên để nhập API Key hợp lệ (Groq: gsk_... hoặc Gemini: AIzaSy...)."
-                    } else if (code == 429) {
-                        errorDesc = "Đã chạm giới hạn lượt gọi API (429 Rate Limit). Bạn có thể đổi sang Groq Cloud hoặc thêm key dự phòng trong bảng cấu hình."
-                    } else if (serverMsg.isNotBlank()) {
-                        errorDesc = "Lỗi máy chủ ($code): $serverMsg"
-                    }
+                    errorDesc = AiErrorClassifier.describe(e, provider)
                 } else if (e.message?.contains("Unable to resolve host", ignoreCase = true) == true) {
                     errorDesc = "Không có kết nối mạng. Vui lòng kiểm tra lại Internet."
                 }
