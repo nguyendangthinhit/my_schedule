@@ -99,3 +99,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** repo `Agent` chốt D-25 (bỏ kênh Zalo; kênh từ xa mới là app Android riêng của agent, nối với lõi trên laptop qua relay Cloudflare Workers) và D-26 (thiết kế kênh app). Chi tiết: `docs/agent-chinh/change-impact-d25-d26-on-my-schedule.md`.
 - **Quyết định (user đồng ý):** `my_schedule` không đổi phần đồng bộ: doc 13, doc 14, API `/sync/v1`, QR token đồng bộ giữ nguyên. Đã copy bản mới của `glossary-and-decisions.md`, `system-architecture.md`, `calendar-agent-mcp-tools.md` và doc ảnh hưởng vào `docs/agent-chinh/`; sửa câu "Agent chính" trong `AGENTS.md` mục 1b.
 - **Không làm:** không thêm gì về Zalo, không nối app vào relay hay dùng token relay, không gộp chat app agent vào trợ lý AI của app, không tự làm phần liên kết app agent ⇄ `my_schedule` (chờ đặc tả từ repo `Agent`).
+
+## 2026-12-26 — Mã hoá key AI bằng Android Keystore
+- **Bối cảnh:** key Gemini/Groq nằm dạng thô trong SharedPreferences; token đồng bộ đã mã hoá từ trước.
+- **Quyết định (agent chọn khi làm việc user giao):** dùng chung bộ mã hoá AES-GCM + Keystore với token đồng bộ, không thêm thư viện. Key cũ tự chuyển khi mở app. Máy không mã hoá được thì không lưu key mới xuống máy (báo cho người dùng) thay vì lưu dạng thô.
+- **Hệ quả:** khôi phục sao lưu sang máy khác, hoặc cài lại bản app cũ, thì phải nhập lại key.

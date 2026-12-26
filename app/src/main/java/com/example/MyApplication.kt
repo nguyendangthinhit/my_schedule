@@ -66,6 +66,7 @@ class MyApplication : Application() {
 
         // Đặt lại chuông khi mở app. Không còn nạp lịch mẫu tháng 8/2026 vào dữ liệu thật.
         CoroutineScope(Dispatchers.IO).launch {
+            com.example.util.AiConfigHelper.encryptSavedPlainKeys(this@MyApplication)
             NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this@MyApplication, repository)
         }
         SyncScheduler.schedulePeriodic(this)

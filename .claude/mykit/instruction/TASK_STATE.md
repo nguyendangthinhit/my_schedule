@@ -1,6 +1,13 @@
 # TASK_STATE
 
 ## Current task
+**17. Mã hoá key AI trên máy** — code xong 2026-12-26 (user yêu cầu), chạy đúng trên Samsung.
+- `util/KeystoreCipher.kt` (mới, AES-GCM + Android Keystore) dùng chung cho token đồng bộ và key AI; `util/AiKeyVault.kt` (mới) đọc/ghi key đã mã hoá. `SyncCredentialsStore` giữ nguyên alias và định dạng nên token cũ vẫn đọc được.
+- Key dạng thô của bản cũ tự chuyển khi mở app (`MyApplication` → `AiConfigHelper.encryptSavedPlainKeys`); chỉ xoá bản thô sau khi giải mã lại đúng, lỗi thì giữ và thử lại lần sau.
+- Key mới không bao giờ ghi dạng thô: máy không mã hoá được thì key chỉ dùng tới khi đóng app, có câu báo. Khôi phục sao lưu sang máy khác thì phải nhập lại key.
+- Kiểm chứng: `util/AiKeyVaultTest.kt` 8 test với bộ mã hoá giả (Robolectric không có Keystore). Samsung 2026-12-26 (cài đè): 2 key Gemini + 2 key Groq tự chuyển sang dạng mã hoá, không còn dạng thô, dữ liệu lịch giữ đủ; mở lại app vẫn gọi được Gemini.
+- Chưa kiểm chứng: Redmi; nhập key mới trên máy; key Groq sau khi chuyển (chưa gọi Groq).
+
 **16. Study Planner, Weekly Review báo lý do khi AI lỗi** — xong 2026-12-26 (user yêu cầu).
 - `AiErrorClassifier.describeOutsideChat/missingKey/unreadableReply` nêu lý do; `ui/components/AiErrorNotice.kt` hiện khung báo và nói rõ nội dung không phải của AI. Tiêu đề màn và ghi chú của sự kiện thêm vào lịch cũng không còn ghi "do AI" khi AI lỗi.
 - Weekly Review: ô hỏi thêm cũng báo lý do; AI trả JSON rỗng/sai cấu trúc tính là lỗi; làm mới bị lỗi thì giữ bản AI lần trước; mở màn không còn gọi AI hai lần cùng lúc.
@@ -99,10 +106,10 @@ Danh sách trình user 2026-12-26. Việc chưa có "user duyệt" thì hỏi tr
 | # | Việc | Ai làm | Ghi chú |
 |---|---|---|---|
 | 1 | ~~Study Planner, Weekly Review báo lý do khi AI lỗi~~ | Agent | Code xong 2026-12-26 (task 16) |
-| 2 | Mã hoá key AI trên máy | Agent | Đang làm |
+| 2 | ~~Mã hoá key AI trên máy~~ | Agent | Code xong 2026-12-26 (task 17) |
 | 3 | Báo rõ khi quét nhầm QR của app agent | Agent | Nhỏ, tuỳ chọn (`docs/agent-chinh/change-impact-d25-d26-on-my-schedule.md` mục 4) |
 | 4 | Dọn dòng đã xoá mềm lâu ngày | Agent | User chốt giữ bao nhiêu ngày; đợi đồng bộ chạy thật |
-| 5 | Thử báo lỗi khi key sai trên Samsung (task 15, 16) | Agent + user | Bản mới đã cài 2026-12-26; báo mất mạng đã đạt |
+| 5 | Thử báo lỗi khi key sai trên Samsung (task 15, 16) | Agent + user | Bản mới đã cài 2026-12-26; báo mất mạng và mã hoá key đã đạt |
 | 6 | Khởi động lại máy xem chuông còn kêu (task 4) | User | Samsung rồi Redmi; `docs/testing-acceptance.md` mục 11 |
 | 7 | Tick từ widget, nút "Hoàn thành" ở màn sự kiện quan trọng (task 14); các ca test tay còn lại: AI, Study Planner, Weekly Review, nhắc việc | User | `docs/testing-acceptance.md` |
 | 8 | Nối agent lịch thật: user tạo project Supabase (Singapore), chạy SQL `0001`-`0005`, nhập secret; deploy; sao lưu lịch, quét QR, nghiệm thu doc 14 mục 10 | User, rồi agent ở repo `Agent` | Đang chặn toàn bộ phần đồng bộ; các bước ở `TASK_STATE.md` của repo `Agent` |

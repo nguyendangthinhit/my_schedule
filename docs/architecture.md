@@ -119,7 +119,7 @@ Chưa rà soát. Chưa có thông tin.
 | Dữ liệu | Nơi lưu | Ghi chú |
 |---|---|---|
 | Lịch, ghi chú, địa điểm | Room, bộ nhớ riêng của app | Không mã hóa |
-| API key Gemini/Groq (người dùng nhập) | `SharedPreferences` dạng thô (`AiConfigHelper.kt`) | Chưa dùng Keystore/EncryptedSharedPreferences |
+| API key Gemini/Groq (người dùng nhập) | `SharedPreferences`, mã hoá AES-GCM (`AiKeyVault.kt`) | Khoá nằm trong Android Keystore; khôi phục sang máy khác phải nhập lại key |
 | Vị trí GPS | Dùng để lấy thời tiết (quyền FINE/COARSE, xin khi mở app nếu đang bật thời tiết) | Chỉ gửi tọa độ cho Open-Meteo; tọa độ lần trước lưu trong `app_weather_prefs` |
 
 ### 3.3 Dữ liệu rời khỏi thiết bị
@@ -132,7 +132,7 @@ Chưa rà soát. Chưa có thông tin.
 | Mối đe dọa | Xử lý hiện tại |
 |---|---|
 | AI xóa/ghi sai | Thẻ xác nhận trước khi xóa/thêm (`AIDeletionConfirmCard`) |
-| Lộ API key | Chưa có biện pháp mã hóa; nhắc người dùng tự tạo lại key khi lộ |
+| Lộ API key | Mã hoá khi lưu trên máy (2026-12-26); nhắc người dùng tự tạo lại key khi lộ |
 | Log lộ nội dung lịch/key | Đã giảm 2026-12-11: không log tiền tố key; Gemini không log HTTP (key trong URL); Groq, ngày lễ, thời tiết log BASIC (dòng request/response, không header, không nội dung). Còn log `finishReason` |
 | Backup đám mây | `allowBackup="true"`; cấu hình tại `xml/backup_rules`, `xml/data_extraction_rules` (chưa đọc) |
 | Bản release | `isMinifyEnabled = false`; chưa có cấu hình release riêng |

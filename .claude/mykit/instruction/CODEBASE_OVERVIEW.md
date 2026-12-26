@@ -44,6 +44,7 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 | `AIChatViewModel` | Dựng prompt, gọi Gemini/Groq, failover, tách `schedule_json`/`delete_json`, `parsePastedSchedule` |
 | `AiConfigHelper` | Danh sách key, xoay key (`runWithKeys`), catalog model |
 | `AiErrorClassifier` | Phân loại lỗi AI (key sai, giới hạn, quá tải, khác), soạn câu báo cho chat, Study Planner, Weekly Review, che key |
+| `AiKeyVault`, `KeystoreCipher` | Lưu key AI đã mã hoá, chuyển key dạng thô của bản cũ; bộ mã hoá Keystore dùng chung với token đồng bộ |
 | `AIScheduleContextHelper` | Đưa lịch Room vào prompt (mã E#), `answerDirectLocally` |
 | `NotificationHelper` | Đặt/hủy AlarmManager, `rescheduleAllAlarmsAndRefreshWidgets`; 3 kênh (sound, silent, important); `showImportantNotification` (heads-up + full-screen intent), `canUseFullScreenIntent` |
 

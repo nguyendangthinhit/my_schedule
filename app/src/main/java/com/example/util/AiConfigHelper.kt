@@ -50,9 +50,6 @@ object AiConfigHelper {
     private const val PREFS_NAME = "gemini_ai_prefs"
 
     // Storage Keys
-    private const val KEY_CUSTOM_API_KEYS = "custom_gemini_api_keys"
-    private const val KEY_CUSTOM_API_KEY_LEGACY = "custom_gemini_api_key"
-    private const val KEY_CUSTOM_GROQ_API_KEYS = "custom_groq_api_keys"
     private const val KEY_SELECTED_PROVIDER = "selected_ai_provider"
     private const val KEY_SELECTED_MODEL = "selected_ai_model"
 
@@ -96,6 +93,9 @@ object AiConfigHelper {
 
     @Volatile
     private var inMemoryGroqKeys: List<String>? = null
+
+    /** Test thay bằng bộ mã hoá giả: Robolectric không có Android Keystore. */
+    internal var keyVault = AiKeyVault(KeystoreCipher("ai_api_keys_key"))
 
     private val rateLimitedKeys = ConcurrentHashMap<String, Long>() // Key -> Expiration timestamp
     private val invalidKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -158,23 +158,23 @@ object AiConfigHelper {
     // -------------------------------------------------------------
 
     fun getRawSavedKeys(context: Context): String {
-        val prefs = getPrefs(context)
-        val keysStr = prefs.getString(KEY_CUSTOM_API_KEYS, "")?.trim() ?: ""
-        if (keysStr.isNotBlank()) {
-            return keysStr
-        }
-        return prefs.getString(KEY_CUSTOM_API_KEY_LEGACY, "")?.trim() ?: ""
+        return keyVault.read(getPrefs(context), AiKeySlot.GEMINI)
     }
 
-    fun saveRawKeysInput(context: Context, rawInput: String) {
+    /** Mã hoá key do bản app cũ lưu dạng thô. Gọi khi mở app, ngoài luồng giao diện. */
+    fun encryptSavedPlainKeys(context: Context) {
+        keyVault.migratePlainKeys(getPrefs(context))
+    }
+
+    /** Trả về false khi máy không mã hoá được: key chỉ dùng được tới khi đóng app. */
+    fun saveRawKeysInput(context: Context, rawInput: String): Boolean {
         val parsedKeys = parseKeysString(rawInput)
         inMemoryGeminiKeys = parsedKeys
         invalidKeys.removeAll(parsedKeys.toSet())
         activeGeminiKeyIndex.set(0)
 
         val joined = parsedKeys.joinToString("\n")
-        getPrefs(context).edit().putString(KEY_CUSTOM_API_KEYS, joined).apply()
-        Log.d(TAG, "Saved ${parsedKeys.size} Gemini API keys to SharedPreferences")
+        return keyVault.write(getPrefs(context), AiKeySlot.GEMINI, joined)
     }
 
     fun saveApiKey(context: Context, key: String) {
@@ -244,19 +244,18 @@ object AiConfigHelper {
     // -------------------------------------------------------------
 
     fun getRawSavedGroqKeys(context: Context): String {
-        val prefs = getPrefs(context)
-        return prefs.getString(KEY_CUSTOM_GROQ_API_KEYS, "")?.trim() ?: ""
+        return keyVault.read(getPrefs(context), AiKeySlot.GROQ)
     }
 
-    fun saveRawGroqKeysInput(context: Context, rawInput: String) {
+    /** Trả về false như [saveRawKeysInput]. */
+    fun saveRawGroqKeysInput(context: Context, rawInput: String): Boolean {
         val parsedKeys = parseKeysString(rawInput)
         inMemoryGroqKeys = parsedKeys
         invalidKeys.removeAll(parsedKeys.toSet())
         activeGroqKeyIndex.set(0)
 
         val joined = parsedKeys.joinToString("\n")
-        getPrefs(context).edit().putString(KEY_CUSTOM_GROQ_API_KEYS, joined).apply()
-        Log.d(TAG, "Saved ${parsedKeys.size} Groq API keys to SharedPreferences")
+        return keyVault.write(getPrefs(context), AiKeySlot.GROQ, joined)
     }
 
     fun setInMemoryGroqKeys(keysInput: String) {
@@ -320,8 +319,10 @@ object AiConfigHelper {
     /**
      * Smart save: Automatically routes keys starting with `gsk_` to Groq,
      * and keys starting with `AIza` to Gemini. Otherwise saves to active provider.
+     * Trả về false như [saveRawKeysInput].
      */
-    fun smartSaveKeysInput(context: Context, rawInput: String) {
+    fun smartSaveKeysInput(context: Context, rawInput: String): Boolean {
+        var saved = true
         val allKeys = parseKeysString(rawInput)
         val groqKeys = mutableListOf<String>()
         val geminiKeys = mutableListOf<String>()
@@ -342,16 +343,18 @@ object AiConfigHelper {
         }
 
         if (groqKeys.isNotEmpty()) {
-            val existing = parseKeysString(getRawSavedGroqKeys(context))
+            // Gộp cả key trong bộ nhớ: key trên máy có thể đang không đọc được
+            val existing = inMemoryGroqKeys.orEmpty() + parseKeysString(getRawSavedGroqKeys(context))
             val combined = (existing + groqKeys).distinct()
-            saveRawGroqKeysInput(context, combined.joinToString("\n"))
+            saved = saveRawGroqKeysInput(context, combined.joinToString("\n"))
         }
 
         if (geminiKeys.isNotEmpty()) {
-            val existing = parseKeysString(getRawSavedKeys(context))
+            val existing = inMemoryGeminiKeys.orEmpty() + parseKeysString(getRawSavedKeys(context))
             val combined = (existing + geminiKeys).distinct()
-            saveRawKeysInput(context, combined.joinToString("\n"))
+            saved = saveRawKeysInput(context, combined.joinToString("\n")) && saved
         }
+        return saved
     }
 
     fun parseKeysString(input: String): List<String> {

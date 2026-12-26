@@ -12,7 +12,7 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 - Đã bỏ `fallbackToDestructiveMigration`. Hệ quả mới: thiếu migration thì app crash khi mở DB; mọi đổi schema phải có migration + test.
 
 ### Bảo mật key và log (2026-11-20)
-- Key Gemini/Groq lưu SharedPreferences dạng thô (`util/AiConfigHelper.kt`); Gemini gửi key qua query `key=` (`network/GeminiApiService.kt:60`).
+- ~~Key Gemini/Groq lưu dạng thô~~ — đã xử lý 2026-12-26: mã hoá bằng Keystore (`util/AiKeyVault.kt`), chạy đúng trên Samsung, chưa thử Redmi. Còn lại: Gemini gửi key qua query `key=` (`network/GeminiApiService.kt:60`).
 - ~~Log BODY và log tiền tố key~~ — đã xử lý 2026-12-11: Gemini không log HTTP (key nằm trong URL), Groq và ngày lễ chỉ log BASIC, bỏ mọi log tiền tố key (`AiConfigHelper`, `AIChatViewModel`).
 - `allowBackup="true"`, chưa đọc `xml/backup_rules`.
 

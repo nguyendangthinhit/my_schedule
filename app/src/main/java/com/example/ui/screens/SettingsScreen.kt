@@ -1576,12 +1576,11 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                 Button(
                     onClick = {
                         val input = tempApiKeySettingsInput.trim()
-                        if (input.isNotBlank()) {
-                            if (settingsProvider == com.example.util.AiProvider.GROQ) {
+                        val keySaved = when {
+                            input.isBlank() -> true
+                            settingsProvider == com.example.util.AiProvider.GROQ ->
                                 com.example.util.AiConfigHelper.saveRawGroqKeysInput(context, input)
-                            } else {
-                                com.example.util.AiConfigHelper.saveRawKeysInput(context, input)
-                            }
+                            else -> com.example.util.AiConfigHelper.saveRawKeysInput(context, input)
                         }
                         com.example.util.AiConfigHelper.setSelectedProvider(context, settingsProvider)
                         com.example.util.AiConfigHelper.setSelectedModel(context, settingsModel)
@@ -1591,7 +1590,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                         val modelName = com.example.util.AiConfigHelper.AVAILABLE_MODELS.find { it.id == settingsModel }?.displayName ?: settingsModel
                         Toast.makeText(
                             context,
-                            "Đã áp dụng $providerName ($modelName)!",
+                            if (keySaved) "Đã áp dụng $providerName ($modelName)!" else "Máy này không mã hoá được key nên app không lưu. Key chỉ dùng được tới khi đóng app.",
                             Toast.LENGTH_LONG
                         ).show()
                     },

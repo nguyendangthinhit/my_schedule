@@ -989,9 +989,7 @@ fun AIScreen(
                 Button(
                     onClick = {
                         val input = dialogKeyInput.trim()
-                        if (input.isNotBlank()) {
-                            com.example.util.AiConfigHelper.smartSaveKeysInput(context, input)
-                        }
+                        val keySaved = input.isBlank() || com.example.util.AiConfigHelper.smartSaveKeysInput(context, input)
                         aiViewModel.setProvider(dialogProvider, context)
                         aiViewModel.setModel(dialogModel, context)
                         showApiKeyDialog = false
@@ -1000,7 +998,7 @@ fun AIScreen(
                         val modelName = com.example.util.AiConfigHelper.AVAILABLE_MODELS.find { it.id == dialogModel }?.displayName ?: dialogModel
                         Toast.makeText(
                             context,
-                            "Đã kích hoạt $providerName ($modelName)!",
+                            if (keySaved) "Đã kích hoạt $providerName ($modelName)!" else "Máy này không mã hoá được key nên app không lưu. Key chỉ dùng được tới khi đóng app.",
                             Toast.LENGTH_LONG
                         ).show()
                     },
