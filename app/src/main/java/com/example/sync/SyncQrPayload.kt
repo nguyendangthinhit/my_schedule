@@ -23,6 +23,8 @@ object SyncQrPayload {
         val url = json.optString("url").trim()
         val token = json.optString("token").trim()
         return when {
+            // Mã ghép app agent (repo Agent) trỏ tới relay WebSocket, không phải agent lịch
+            url.startsWith("wss://") -> Result.Invalid("Đây là mã của app agent, không phải mã đồng bộ lịch")
             url.isEmpty() || token.isEmpty() -> Result.Invalid("Mã QR thiếu địa chỉ hoặc token")
             !url.startsWith("https://") -> Result.Invalid("Địa chỉ agent lịch phải dùng HTTPS")
             token.any { it.isWhitespace() } -> Result.Invalid("Token không hợp lệ")
