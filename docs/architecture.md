@@ -63,7 +63,7 @@ sync/SyncEngine (WorkManager) ── HTTPS /sync/v1 ──> agent lịch ──>
 |---|---|---|
 | Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`, tên cột theo doc 13) | Đã có (Room v7) | |
 | Xóa mềm qua Repository | Đã có (`EventRepository.deleteEventById`) | |
-| Đồng bộ với agent lịch (doc 14) | Code app có (`sync/`, 2026-12-11): push/pull, con trỏ, xung đột, token Keystore, WorkManager 15 phút. Chưa có màn quét QR/Cài đặt; agent lịch chưa có server | Sync hai chiều qua API agent lịch, không nối thẳng Supabase (D-08) |
+| Đồng bộ với agent lịch (doc 14) | Code app có (`sync/`): push/pull, con trỏ, xung đột, token Keystore, WorkManager 15 phút. Kết nối bằng quét QR trong Cài đặt. Agent lịch đã có code nhưng chưa deploy nên chưa chạy thật | Sync hai chiều qua API agent lịch, không nối thẳng Supabase (D-08) |
 | Phiên bản web, agent | Chưa có | Ý tưởng trong `note.txt` |
 | Sự kiện quan trọng nổi toàn màn hình | Đã có (2026-11-20, user test tay đạt 2026-11-21): cờ `is_important`, kênh thông báo `schedule_event_channel_important`, `util/ImportantEventActivity.kt` | |
 
@@ -145,7 +145,7 @@ Không có (một người dùng). Quyền Android: INTERNET, ACCESS_NETWORK_STA
 - Sao lưu: chưa có chính sách riêng, phụ thuộc Android Auto Backup.
 
 ### 3.7 Nơi giữ secret
-- Hiện: key AI trong SharedPreferences; `.env`/`local.properties` cho cấu hình build (README nhắc `GEMINI_API_KEY`, chưa xác minh có dùng trong code).
+- Hiện: key AI mã hoá trong SharedPreferences (mục 3.2); `.env` cho key đặt sẵn khi build (`GEMINI_API_KEY`, `AiConfigHelper` đọc qua `BuildConfig`).
 - Chưa có thông tin: chính sách quyền riêng tư gửi người dùng.
 
 ---

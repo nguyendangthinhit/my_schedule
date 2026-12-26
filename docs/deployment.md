@@ -43,9 +43,8 @@ Những mục trên là hiểu biết chung về MIUI/HyperOS, **chưa được 
 ## 3. Nơi đặt secret/biến
 | Secret | Nơi đặt |
 |---|---|
-| Key Gemini/Groq của người dùng | Nhập trong app (SharedPreferences) |
-| `GEMINI_API_KEY` build-time | `.env` (plugin secrets, `.env.example` mặc định); chưa xác minh code có dùng |
-| `google-services` | Thiếu file → chỉ cảnh báo (`MissingGoogleServicesStrategy.WARN`) |
+| Key Gemini/Groq của người dùng | Nhập trong app (SharedPreferences, mã hoá bằng Android Keystore) |
+| `GEMINI_API_KEY` build-time | `.env` (plugin secrets, `.env.example` mặc định); `AiConfigHelper` dùng làm key dự phòng |
 Không commit `.env`, `local.properties`, keystore thật.
 
 ## 4. Release và rollback
@@ -62,4 +61,4 @@ Không commit `.env`, `local.properties`, keystore thật.
 - [x] Bỏ `fallbackToDestructiveMigration` (2026-11-21)
 - [ ] Chạy toàn bộ test (xem `docs/testing-acceptance.md`)
 - [ ] Viết chính sách quyền riêng tư (dữ liệu gửi tới AI, vị trí)
-- [ ] Sửa README (hiện là mẫu AI Studio, bước 5 yêu cầu bỏ signingConfig không còn đúng)
+- [x] Sửa README (viết lại 2026-12-12)

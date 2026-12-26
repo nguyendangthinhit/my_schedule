@@ -1,6 +1,11 @@
 # TASK_STATE
 
 ## Current task
+**19. Chữ khó đọc ở giao diện tối** — xong 2026-12-27 (user yêu cầu).
+- Nguyên nhân: nền cố định đi với chữ theo theme, hoặc ngược lại. Sửa ở Weekly Review (thẻ gợi ý, tiêu đề), bảng chọn AI (tab AI và Cài đặt), màn Cài đặt (tên danh mục, chữ phụ, nút, thẻ đồng bộ).
+- `theme/Color.kt` có `OnFixedLight`, `OnFixedLightVariant` cho chữ trên nền sáng cố định; `theme/Theme.kt` có `isDarkSurface()`. Thẻ có cả nền lẫn chữ cố định thì giữ nguyên.
+- Kiểm chứng: 142 test và lint qua; xem ảnh chụp trên Samsung ở giao diện tối, xem nhanh Weekly Review ở giao diện sáng. Chưa rà bằng mắt: Lịch trình, Chi tiết danh mục, phần dưới của Thống kê.
+
 **18. Báo rõ khi quét nhầm QR của app agent** — code xong 2026-12-26 (user yêu cầu).
 - `sync/SyncQrPayload.kt`: địa chỉ `wss://` → "Đây là mã của app agent, không phải mã đồng bộ lịch". Nhận ra bằng địa chỉ, không bằng trường `v`.
 - Kiểm chứng: test mới trượt trên mã cũ, qua trên mã mới; 142 test qua; đã cài đè lên Samsung. Chưa quét QR thật.
