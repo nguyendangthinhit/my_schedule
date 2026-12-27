@@ -52,11 +52,11 @@ class KeystoreSyncCredentialsStore(context: Context) : SyncCredentialsStore {
         prefs.edit().clear().apply()
     }
 
-    private companion object {
-        const val TAG = "CalendarSync"
+    internal companion object {
+        private const val TAG = "CalendarSync"
         const val PREFS = "calendar_sync_credentials"
-        const val KEY_DATA = "data"
-        const val KEY_IV = "iv"
-        const val KEY_ALIAS = "calendar_sync_credentials_key"
+        private const val KEY_DATA = "data"
+        private const val KEY_IV = "iv"
+        private const val KEY_ALIAS = "calendar_sync_credentials_key"
     }
 }

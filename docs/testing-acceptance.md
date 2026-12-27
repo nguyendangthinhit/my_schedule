@@ -13,12 +13,13 @@
 | `viewmodel/AiErrorReportingTest.kt` | Báo đúng lỗi AI (key sai, giới hạn, quá tải, lỗi khác), xoay key, không lộ key trong câu báo |
 | `viewmodel/AiFallbackReasonTest.kt` | Study Planner, Weekly Review: AI lỗi thì báo đúng lý do và nói nội dung không phải của AI; làm mới lỗi giữ bản AI cũ |
 | `util/AiKeyVaultTest.kt` | Key AI không lưu dạng thô, chuyển key của bản cũ không mất (bộ mã hoá giả, không phải Keystore thật) |
+| `util/BackupRulesTest.kt` | Sao lưu Android tắt; cấu hình loại trừ (cho chuyển máy) có đúng key AI, token và con trỏ đồng bộ. Kiểm trên máy: dùng `bmgr` với LocalTransport; `adb backup` không áp dụng cấu hình này trên Samsung Android 13 |
 | `viewmodel/ParsePastedScheduleTest.kt` | Parse danh sách dán (4 test, gồm 35 buổi thật) |
 | `viewmodel/AiProposalCheckerTest.kt` | Hàng rào AI (Robolectric): mã xóa không tồn tại bị bỏ và báo; danh sách xóa rỗng/hỏng không xóa gì; thêm trùng hệt lịch có sẵn hoặc trùng trong cùng lô thì cảnh báo và bỏ tick; đụng giờ chỉ cảnh báo; lịch sắp xóa không tính là trùng (sửa/dời) |
 | `util/BootReceiverTest.kt` | `BootReceiver` (Robolectric): manifest đăng ký đủ 4 action + quyền `RECEIVE_BOOT_COMPLETED`; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room |
 | `viewmodel/ParseAiResponseWarningsTest.kt` | Parse trả lời AI (Robolectric): thiếu/sai tên, ngày, giờ thì có cảnh báo thay vì im lặng; AI trả lời không có lịch thì app không bịa lịch mẫu |
 | `ExampleRobolectricTest`, `ExampleUnitTest`, `GreetingScreenshotTest` | Mẫu của template, không kiểm tra nghiệp vụ |
-`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-26: 142 test trong mã nguồn, 0 lỗi (lần chạy đầu gặp lỗi ngắt quãng dưới đây, chạy lại thì qua). Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
+`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-27: 145 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
 
 ## 2. Tester và user thật
 - Tester (nhà phát triển): chạy test tự động + kịch bản dưới đây trên emulator/điện thoại thật qua adb.

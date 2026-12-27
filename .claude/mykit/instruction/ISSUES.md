@@ -14,7 +14,7 @@ Persistent project-level problems. Task progress lives in TASK_STATE.md.
 ### Bảo mật key và log (2026-11-20)
 - ~~Key Gemini/Groq lưu dạng thô~~ — đã xử lý 2026-12-26: mã hoá bằng Keystore (`util/AiKeyVault.kt`), chạy đúng trên Samsung, chưa thử Redmi. Còn lại: Gemini gửi key qua query `key=` (`network/GeminiApiService.kt:60`).
 - ~~Log BODY và log tiền tố key~~ — đã xử lý 2026-12-11: Gemini không log HTTP (key nằm trong URL), Groq và ngày lễ chỉ log BASIC, bỏ mọi log tiền tố key (`AiConfigHelper`, `AIChatViewModel`).
-- `allowBackup="true"`, chưa đọc `xml/backup_rules`.
+- ~~`allowBackup="true"`, chưa đọc `xml/backup_rules`~~ — đã xử lý 2026-12-27: tắt sao lưu; key AI, token và con trỏ đồng bộ cũng bị loại khi chuyển máy.
 
 ### ~~Dependency Firebase không dùng~~ — đã gỡ 2026-12-11
 - Gỡ `firebase.*` và plugin `google.services` khỏi Gradle và `libs.versions.toml`.

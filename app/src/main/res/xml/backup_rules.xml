@@ -1,13 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Sao lưu đang tắt (allowBackup="false" trong AndroidManifest.xml). File này giữ lại để nếu bật lại
+   thì key và token vẫn không bị sao lưu. Android 12+ dùng data_extraction_rules.xml: sửa thì sửa cả hai.
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Key AI, token đồng bộ: mã hoá bằng khoá Keystore của máy này, sang máy khác không giải mã được -->
+    <exclude domain="sharedpref" path="gemini_ai_prefs.xml" />
+    <exclude domain="sharedpref" path="calendar_sync_credentials.xml" />
+    <!-- Con trỏ đồng bộ: gắn với kết nối cũ, quét lại QR thì kéo lại từ đầu -->
+    <exclude domain="file" path="datastore/calendar_sync_state.preferences_pb" />
 </full-backup-content>

@@ -1,6 +1,13 @@
 # TASK_STATE
 
+## Đang làm
+Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase từ 2026-12-27, theo từng bước ở `TASK_STATE.md` của repo `Agent`. Sao lưu Google đã tắt nên tới khi đồng bộ chạy được, không gỡ app trên điện thoại.
+
 ## Current task
+**20. Tắt sao lưu Android** — xong 2026-12-27 (user chọn).
+- `allowBackup="false"`. `xml/backup_rules.xml`, `xml/data_extraction_rules.xml` vẫn loại key AI, token và con trỏ đồng bộ, vì Android 12+ có thể vẫn chép dữ liệu khi chuyển máy trực tiếp.
+- Kiểm chứng: `util/BackupRulesTest.kt` 3 test (tên file lấy từ code); 145 test và lint qua. Bản đã tắt sao lưu chưa cài lên máy. Trước khi tắt, trên Samsung: chạy sao lưu kiểu đám mây vào kho thử trên máy (LocalTransport), danh sách file không có key AI, có đủ DB lịch. Chưa kiểm: khôi phục thật, chuyển máy, file token (máy chưa kết nối đồng bộ nên chưa có file), Redmi.
+
 **19. Chữ khó đọc ở giao diện tối** — xong 2026-12-27 (user yêu cầu).
 - Nguyên nhân: nền cố định đi với chữ theo theme, hoặc ngược lại. Sửa ở Weekly Review (thẻ gợi ý, tiêu đề), bảng chọn AI (tab AI và Cài đặt), màn Cài đặt (tên danh mục, chữ phụ, nút, thẻ đồng bộ).
 - `theme/Color.kt` có `OnFixedLight`, `OnFixedLightVariant` cho chữ trên nền sáng cố định; `theme/Theme.kt` có `isDarkSurface()`. Thẻ có cả nền lẫn chữ cố định thì giữ nguyên.

@@ -47,7 +47,7 @@ data class ApiKeyInfo(
 
 object AiConfigHelper {
     private const val TAG = "AiConfigHelper"
-    private const val PREFS_NAME = "gemini_ai_prefs"
+    internal const val PREFS_NAME = "gemini_ai_prefs"
 
     // Storage Keys
     private const val KEY_SELECTED_PROVIDER = "selected_ai_provider"

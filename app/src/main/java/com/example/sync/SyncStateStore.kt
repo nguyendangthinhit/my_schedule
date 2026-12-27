@@ -33,7 +33,9 @@ data class SyncStatusSnapshot(
     val clockSkewMs: Long?
 )
 
-private val Context.syncDataStore: DataStore<Preferences> by preferencesDataStore(name = "calendar_sync_state")
+internal const val SYNC_STATE_STORE = "calendar_sync_state"
+
+private val Context.syncDataStore: DataStore<Preferences> by preferencesDataStore(name = SYNC_STATE_STORE)
 
 /** Lưu bằng DataStore (doc 14 mục 4.2). Con trỏ là chuỗi server đưa, app chỉ lưu và gửi lại. */
 class DataStoreSyncStateStore(context: Context) : SyncStateStore {

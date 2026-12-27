@@ -104,3 +104,13 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** key Gemini/Groq nằm dạng thô trong SharedPreferences; token đồng bộ đã mã hoá từ trước.
 - **Quyết định (agent chọn khi làm việc user giao):** dùng chung bộ mã hoá AES-GCM + Keystore với token đồng bộ, không thêm thư viện. Key cũ tự chuyển khi mở app. Máy không mã hoá được thì không lưu key mới xuống máy (báo cho người dùng) thay vì lưu dạng thô.
 - **Hệ quả:** khôi phục sao lưu sang máy khác, hoặc cài lại bản app cũ, thì phải nhập lại key.
+
+## 2026-12-27 — Sao lưu Android: giữ lịch, bỏ key và token
+- **Bối cảnh:** `allowBackup` bật, chưa loại trừ gì. Key AI và token mã hoá bằng khoá Keystore của máy nên sang máy khác không giải mã được.
+- **Quyết định (user chọn):** vẫn sao lưu lịch, lịch sử chat AI và cài đặt; loại `gemini_ai_prefs`, `calendar_sync_credentials` và con trỏ đồng bộ `calendar_sync_state`, cả khi sao lưu đám mây lẫn chuyển máy.
+- **Hệ quả:** khôi phục hoặc cài lại app thì phải nhập lại key AI, chọn lại model, quét lại QR. Lịch và chat vẫn lên bản sao lưu Google của người dùng.
+
+## 2026-12-27 — Tắt sao lưu Android (thay quyết định ngay trên)
+- **Bối cảnh:** user làm Supabase ngay trong ngày, bản ngoài điện thoại của lịch sẽ là agent lịch.
+- **Quyết định (user chọn):** `allowBackup="false"`. Giữ danh sách loại key, token, con trỏ đồng bộ vì Android 12+ có thể vẫn chép dữ liệu khi chuyển máy trực tiếp.
+- **Hệ quả:** trước khi nối đồng bộ, gỡ app hoặc mất máy là mất lịch. Lịch sử chat AI, thống kê, cài đặt không có bản dự phòng.

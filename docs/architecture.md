@@ -134,7 +134,7 @@ Chưa rà soát. Chưa có thông tin.
 | AI xóa/ghi sai | Thẻ xác nhận trước khi xóa/thêm (`AIDeletionConfirmCard`) |
 | Lộ API key | Mã hoá khi lưu trên máy (2026-12-26); nhắc người dùng tự tạo lại key khi lộ |
 | Log lộ nội dung lịch/key | Đã giảm 2026-12-11: không log tiền tố key; Gemini không log HTTP (key trong URL); Groq, ngày lễ, thời tiết log BASIC (dòng request/response, không header, không nội dung). Còn log `finishReason` |
-| Backup đám mây | `allowBackup="true"`; cấu hình tại `xml/backup_rules`, `xml/data_extraction_rules` (chưa đọc) |
+| Backup đám mây | Tắt (`allowBackup="false"`, 2026-12-27); xem mục 3.6 |
 | Bản release | `isMinifyEnabled = false`; chưa có cấu hình release riêng |
 
 ### 3.5 Phân quyền
@@ -142,7 +142,8 @@ Không có (một người dùng). Quyền Android: INTERNET, ACCESS_NETWORK_STA
 
 ### 3.6 Lưu trữ, xóa, sao lưu
 - Xóa mềm, chưa có job dọn bản ghi đã xóa (hoãn theo tasks.md Bước 2.4).
-- Sao lưu: chưa có chính sách riêng, phụ thuộc Android Auto Backup.
+- Sao lưu: Android Auto Backup tắt (`allowBackup="false"`). Bản ngoài điện thoại của lịch là agent lịch (Supabase) sau khi nối đồng bộ; trước đó gỡ app là mất lịch. Lịch sử chat AI, thống kê, cài đặt chỉ có trên máy.
+- Chuyển máy trực tiếp trên Android 12+ có thể vẫn chép dữ liệu app dù đã tắt sao lưu, nên `xml/data_extraction_rules` (Android 12+) và `xml/backup_rules` (Android 11 trở xuống) vẫn loại `gemini_ai_prefs.xml`, `calendar_sync_credentials.xml`, `datastore/calendar_sync_state.preferences_pb`. Sửa thì sửa cả hai.
 
 ### 3.7 Nơi giữ secret
 - Hiện: key AI mã hoá trong SharedPreferences (mục 3.2); `.env` cho key đặt sẵn khi build (`GEMINI_API_KEY`, `AiConfigHelper` đọc qua `BuildConfig`).

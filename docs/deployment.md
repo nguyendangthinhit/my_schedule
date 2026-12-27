@@ -57,7 +57,7 @@ Không commit `.env`, `local.properties`, keystore thật.
 - [ ] Bật minify/shrink, kiểm tra proguard rules
 - [ ] Đặt `HttpLoggingInterceptor` về NONE ở release
 - [x] Mã hóa key AI (Keystore, 2026-12-26; đã thử Samsung, chưa thử Redmi)
-- [ ] Quyết định `allowBackup` và nội dung backup rules
+- [x] Quyết định `allowBackup` và nội dung backup rules (2026-12-27: tắt; `docs/architecture.md` mục 3.6)
 - [x] Bỏ `fallbackToDestructiveMigration` (2026-11-21)
 - [ ] Chạy toàn bộ test (xem `docs/testing-acceptance.md`)
 - [ ] Viết chính sách quyền riêng tư (dữ liệu gửi tới AI, vị trí)
