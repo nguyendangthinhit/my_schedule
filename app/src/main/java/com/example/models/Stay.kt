@@ -36,6 +36,15 @@ object StayCalendar {
     fun between(stays: List<Stay>, first: LocalDate, last: LocalDate): List<Stay> =
         overlapping(stays, first.atStartOfDay(), last.plusDays(1).atStartOfDay())
 
+    /** Gộp các chặng liền nhau ở cùng một nơi: ở tiếp thì không tính là đổi nơi ở. */
+    fun mergeAdjacent(stays: List<Stay>): List<Stay> =
+        stays.sortedBy { it.start }.fold(emptyList()) { merged, stay ->
+            val last = merged.lastOrNull()
+            if (last != null && last.end == stay.start && samePlace(last.placeName, stay.placeName)) {
+                merged.dropLast(1) + last.copy(end = stay.end)
+            } else merged + stay
+        }
+
     fun segmentsOn(stays: List<Stay>, date: LocalDate): List<StaySegment> {
         val dayStart = date.atStartOfDay()
         val dayEnd = dayStart.plusDays(1)

@@ -113,4 +113,12 @@ Thứ 7 (28/11)
 
         """.trimIndent()
     }
+
+    @Test
+    fun `list pasted after new year keeps one year for every day`() {
+        val dates = vm.parsePastedSchedule(FULL_SCHEDULE, LocalDate.of(2027, 1, 2)).map { it.date }
+        assertEquals(LocalDate.of(2026, 11, 2), dates.first())
+        assertEquals(LocalDate.of(2026, 11, 28), dates.last())
+        assertTrue(dates.all { it.year == 2026 })
+    }
 }

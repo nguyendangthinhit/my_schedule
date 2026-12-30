@@ -28,13 +28,21 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 - Bước: nhập nơi (hoặc bấm nơi đã có), từ ngày/giờ, đến ngày/giờ, màu. Không chọn giờ thì tính từ đầu ngày / đến hết ngày. Cùng nơi thì cùng màu.
 - Kết quả: lịch tháng tô nền ô ngày (trái là 0 giờ, phải là 24 giờ), lịch tuần và ngày tô theo trục giờ; phần thông tin ngày ghi ví dụ "Quê đến 09:00 → Đà Nẵng từ 09:00".
 - Lỗi/ngoại lệ: hai chặng chồng giờ thì không lưu, báo tên chặng bị trùng. Xoá chặng không đụng tới sự kiện.
-- Chỉ lưu trên máy, chưa đồng bộ. AI chưa đọc nơi ở (bước 2, `plans/261230-1631-stays-on-calendar/plan.md`).
+- Chỉ lưu trên máy, chưa đồng bộ. AI đọc nơi ở khi trả lời (Luồng 4c).
 
 ## Luồng 4. AI lên lịch hàng loạt (dán danh sách)
 - Bắt đầu: tab "Trợ lý AI", dán danh sách buổi học/việc.
 - Bước: app gửi AI → AI trả khối `schedule_json` → app hiển thị thẻ chọn từng buổi → người dùng tích chọn → bấm "AI thêm vào lịch trình". Mỗi thẻ có thể kèm cảnh báo vàng (⚠): AI thiếu/sai ngày-giờ-tên phải đoán, đụng giờ lịch có sẵn, trùng hệt lịch có sẵn hoặc trùng trong cùng lô (hai loại trùng bị bỏ tick sẵn). Khi AI lỗi, nếu câu có từ như "lịch"/"việc" thì chỉ hiện lịch mẫu do app tạo (có nhãn, không tick sẵn); khi AI đã trả lời thì app không tự bịa lịch mẫu.
 - Kết quả: sự kiện được ghi qua Repository. AI chỉ đặt `important: true` khi người dùng nói rõ sự kiện quan trọng; thẻ chọn lịch chưa có nút bật/tắt cờ này (sửa lại ở màn sự kiện).
 - Lỗi/ngoại lệ (đã code): key bị 429/5xx → xoay key; Gemini lỗi → thử chuỗi model dự phòng rồi sang Groq (và ngược lại); AI lỗi hẳn mà tin nhắn đúng định dạng `Thứ 2 (02/11) - Môn, phòng — 09:15–11:15` → `parsePastedSchedule` đọc cục bộ; vẫn lỗi → hiện lỗi gốc của nhà cung cấp.
+
+## Luồng 4c. AI gợi ý giờ họp
+- Bắt đầu: tab "Trợ lý AI", nhắn ví dụ "xếp trong tuần này 1 buổi họp với Bạn về dự án", chưa nêu giờ cụ thể.
+- Bước: AI hỏi gộp những phần còn thiếu (online/offline, ở đâu, buổi nào, bao lâu) → AI gửi khối `find_slots_json` (chỉ có điều kiện, không có giờ) → app tự tính giờ trống từ lịch thật và nơi ở → thẻ khoảng 3 giờ kèm lý do, chọn MỘT → bấm "Thêm ...".
+- Luật tính giờ: 8h-22h trừ khi người dùng nêu khung khác; cách hiện tại ít nhất 1 tiếng; tìm tối đa 31 ngày; ngày lễ không tính là bận; sự kiện không ghi giờ (ví dụ hạn nộp bài) chỉ hiện cảnh báo, không chặn cả ngày. Họp offline: không xếp lúc đang ở nơi khác, cách lúc đổi nơi ở 2 tiếng; ngày chưa ghi nơi ở thì xếp sau và có cảnh báo. Họp online gần lúc di chuyển thì có cảnh báo.
+- Muốn giờ khác: nhắn tiếp "giờ khác", AI gửi lại điều kiện và bỏ các giờ đã gợi ý. Thẻ cũ của cùng buổi (cùng tên) bị khoá để không thêm hai lần.
+- Dời lịch mà chưa nêu giờ mới: thẻ xác nhận xoá lịch cũ đi cùng thẻ chọn giờ mới, không gợi ý lại giờ cũ.
+- Lỗi/ngoại lệ: không còn giờ phù hợp → nói lý do. Lúc bấm thêm, giờ đã qua hoặc vừa có lịch khác → không thêm, báo trên thẻ. Mở lại cuộc chat cũ thì thẻ không còn, chỉ còn danh sách giờ dạng chữ.
 
 ## Luồng 5. AI xóa/sửa lịch
 - Bắt đầu: nhắn "xóa lịch đánh cầu" ở tab Trợ lý AI.
@@ -74,6 +82,7 @@ Widget 2x2, 4x2, 2x1: bấm (+) mở thêm sự kiện; bấm nền mở tab Vi�
 |---|---|
 | 1, 2 | `ui/screens`, `EventViewModel`, `ScheduleViewModel`, `EventRepository` |
 | 3b | `StayViewModel`, `StayRepository`, `models/Stay.kt`, `ui/components/Stay*.kt` |
+| 4c | `SlotRequestParser`, `util/SlotFinder.kt`, `models/MeetingSlot.kt`, `ui/components/SlotChoiceCard.kt` |
 | 4, 5, 6 | `AIChatViewModel`, `AIScheduleContextHelper`, `AiConfigHelper`, `Gemini/GroqApiService` |
 | 7 | `NotificationHelper`, `NotificationReceiver` |
 | 9 | `widget/*` |

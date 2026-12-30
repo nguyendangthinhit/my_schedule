@@ -8,6 +8,9 @@ import com.example.BuildConfig
 import com.example.data.AiChatHistoryRepository
 import com.example.data.entities.AiConversationEntity
 import com.example.models.Event
+import com.example.models.MeetingSlot
+import com.example.models.SlotProposal
+import com.example.models.Stay
 import com.example.models.ai.AISuggestedScheduleItem
 import com.example.network.GeminiApiService
 import com.example.network.GeminiContent
@@ -18,10 +21,12 @@ import com.example.network.GroqApiService
 import com.example.network.GroqChatRequest
 import com.example.network.GroqMessage
 import com.example.util.AiConfigHelper
+import com.example.util.AiDateParser
 import com.example.util.AiErrorClassifier
 import com.example.util.AiModelInfo
 import com.example.util.AiProvider
 import com.example.util.AIScheduleContextHelper
+import com.example.util.SlotFinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +41,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.HttpException
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
@@ -85,8 +91,13 @@ data class ChatMessage(
     val isError: Boolean = false,
     val suggestedItems: List<AISuggestedScheduleItem> = emptyList(),
     val pendingDeletion: List<DeletionCandidate> = emptyList(),
-    val deletionStatus: DeletionStatus = DeletionStatus.PENDING
-)
+    val deletionStatus: DeletionStatus = DeletionStatus.PENDING,
+    val slotProposal: SlotProposal? = null
+) {
+    /** Chữ gửi lại cho AI: kèm các giờ app đã gợi ý, vì thẻ chọn giờ không nằm trong [text]. */
+    val textForModel: String
+        get() = if (slotProposal == null) text else "$text\n\n${slotProposal.describeForModel()}"
+}
 
 class AIChatViewModel(
     private val geminiService: GeminiApiService = GeminiApiService.create(),
@@ -308,11 +319,40 @@ class AIChatViewModel(
         }
     }
 
+    fun selectSlot(messageId: String, slot: MeetingSlot) = updateSlots(messageId) {
+        if (it.isOpen) it.copy(selected = slot, notice = null) else it
+    }
+
+    /**
+     * Chốt giờ đang chọn. Kiểm tra lại với lịch hiện tại vì thẻ có thể đã hiện từ lâu;
+     * trả về null (và ghi câu báo lên thẻ) nếu giờ đó không còn dùng được.
+     */
+    fun takeSlot(messageId: String, currentEvents: List<Event>, now: LocalDateTime = LocalDateTime.now()): AISuggestedScheduleItem? {
+        val proposal = _messages.value.find { it.id == messageId }?.slotProposal ?: return null
+        if (!proposal.isOpen) return null
+        val slot = proposal.selected
+        val clash = SlotFinder.clashWith(slot, currentEvents)
+        val problem = when {
+            slot.start <= now -> "Giờ này đã qua, bạn chọn giờ khác nhé."
+            clash != null -> "Giờ này vừa có lịch \"${clash.title}\", bạn chọn giờ khác nhé."
+            else -> null
+        }
+        updateSlots(messageId) { if (problem == null) it.copy(added = slot, notice = null) else it.copy(notice = problem) }
+        return if (problem == null) proposal.toScheduleItem(slot) else null
+    }
+
+    private fun updateSlots(messageId: String, change: (SlotProposal) -> SlotProposal) {
+        _messages.value = _messages.value.map { msg ->
+            if (msg.id == messageId && msg.slotProposal != null) msg.copy(slotProposal = change(msg.slotProposal)) else msg
+        }
+    }
+
     fun sendMessage(
         userPrompt: String,
         scheduleSummary: String? = null,
         allEvents: List<Event> = emptyList(),
-        context: android.content.Context? = null
+        context: android.content.Context? = null,
+        stays: List<Stay> = emptyList()
     ) {
         val promptText = userPrompt.trim()
         if (promptText.isEmpty() || _isLoading.value) return
@@ -405,11 +445,15 @@ class AIChatViewModel(
                     append("  Trong văn bản, nói ngắn gọn bạn định xóa những lịch nào và vì sao. TUYỆT ĐỐI KHÔNG nói 'đã xóa' (vì chưa xóa cho tới khi người dùng xác nhận).\n")
                     append("- Chỉ chọn những sự kiện thật sự khớp ý người dùng, KHÔNG xóa dư. Chỉ xóa 'tất cả/hết' khi người dùng nói rõ phạm vi đó.\n")
                     append("- Nếu mơ hồ (có nhiều lịch có thể khớp, hoặc không tìm thấy lịch nào phù hợp): KHÔNG xuất khối delete_json, hãy hỏi lại người dùng để làm rõ.\n")
-                    append("- Sửa/thay thế/dời lịch = xóa lịch cũ (delete_json) + thêm lịch mới (schedule_json) trong CÙNG một câu trả lời. Chỉ đưa vào schedule_json những lịch MỚI cần thêm, không lặp lại các lịch đã có.\n")
+                    append("- Sửa/thay thế/dời lịch = xóa lịch cũ (delete_json) + thêm lịch mới (schedule_json) trong CÙNG một câu trả lời; nếu chưa nêu giờ mới thì thay schedule_json bằng find_slots_json. Chỉ đưa vào schedule_json những lịch MỚI cần thêm, không lặp lại các lịch đã có.\n")
                     append("- Chỉ dùng mã E# của danh sách trong lượt này; các mã nhắc trong tin nhắn trước đã cũ, không được dùng lại. Không bịa mã.\n")
-                    append("4. Khi người dùng cung cấp ngày tháng dạng '02/11', '03/11'... hoặc 'Thứ 2 (02/11)', hãy tự động suy luận đúng năm hiện tại (${today.year}) và định dạng chuẩn 'yyyy-MM-dd' (ví dụ: '${today.year}-11-02').\n")
+                    append("4. Ngày không ghi năm ('02/11', 'Thứ 2 (02/11)'...): khi thêm lịch, chọn năm để ngày đó nằm gần hôm nay hoặc sắp tới, không lấy ngày đã qua lâu. Ví dụ hôm nay $todayStr thì '03/01' là '${AiDateParser.withoutYear(3, 1, today)}' và '${today.format(DateTimeFormatter.ofPattern("dd/MM"))}' là '$todayStr'. Có ghi thứ thì chọn năm khớp với thứ đó. Luôn viết ngày dạng 'yyyy-MM-dd'.\n")
                     append("5. Trường 'category' chỉ nhận 1 trong 4 giá trị: 'STUDY' (Học tập/Đồ án), 'WORK' (Công việc), 'PLAY' (Giải trí/Thể thao), 'MEETING' (Họp hành).\n\n")
 
+                    append(SlotRequestParser.PROMPT)
+                    append("\n")
+                    append(AIScheduleContextHelper.buildStayContext(stays, today))
+                    append("\n")
                     append(dbScheduleContext)
                     append("\n")
                     append(actionableText)
@@ -429,7 +473,7 @@ class AIChatViewModel(
                     groqMessages.add(
                         GroqMessage(
                             role = if (msg.role == MessageRole.USER) "user" else "assistant",
-                            content = msg.text
+                            content = msg.textForModel
                         )
                     )
                 }
@@ -441,7 +485,7 @@ class AIChatViewModel(
                     validMessages.map { msg ->
                         GeminiContent(
                             role = if (msg.role == MessageRole.USER) "user" else "model",
-                            parts = listOf(GeminiPart(text = msg.text))
+                            parts = listOf(GeminiPart(text = msg.textForModel))
                         )
                     }
                 } else {
@@ -529,14 +573,32 @@ class AIChatViewModel(
 
                 // Parse structured schedule items if present
                 val deletion = AiProposalChecker.extractDeletions(rawReplyText, refMap, allEvents)
+                val toDelete = deletion.candidates.map { it.eventId }.toSet()
+                val slots = SlotRequestParser.extract(deletion.text, today)
+                // Dời lịch: giờ cũ không còn tính là bận, nhưng cũng không gợi ý lại chính giờ đó
+                val slotRequest = slots.request?.let { r ->
+                    r.copy(exclude = r.exclude + allEvents.filter { it.id in toDelete }.map { it.startTime })
+                }
                 val (cleanText, parsedItems) = parseAiResponse(
-                    deletion.text, promptText, allowFallback = !deletion.hadBlock
+                    slots.text, promptText, allowFallback = !deletion.hadBlock && !slots.hadBlock
                 )
                 // Mục "thêm" đi kèm "xóa" (sửa/dời): lịch sắp xóa không tính là trùng/đụng giờ
                 val suggestedItems = AiProposalChecker.annotate(
-                    parsedItems, allEvents, deletion.candidates.map { it.eventId }.toSet()
+                    // AI gửi cả hai khối cho cùng một buổi: chỉ giữ thẻ chọn giờ
+                    parsedItems.filter { slotRequest == null || !it.title.equals(slotRequest.title, ignoreCase = true) },
+                    allEvents, toDelete
                 )
-                val finalText = cleanText +
+                val slotSearch = slotRequest?.let {
+                    SlotFinder.find(it, allEvents.filter { ev -> ev.id !in toDelete }, stays, LocalDateTime.now())
+                }
+                val slotProposal = slotSearch?.best?.let { SlotProposal(slotRequest, slotSearch.options, it) }
+                val slotNote = slots.note ?: slotSearch?.emptyReason
+                val intro = when {
+                    slots.text.isNotBlank() || !slots.hadBlock -> cleanText
+                    slotProposal != null -> "Mình đã đối chiếu lịch và nơi ở của bạn. Bạn chọn một giờ bên dưới nhé."
+                    else -> ""
+                }
+                val finalText = listOfNotNull(intro.ifBlank { null }, slotNote).joinToString("\n\n") +
                     (deletion.note?.let { "\n\n$it" } ?: "") +
                     (failoverNote ?: "")
 
@@ -544,11 +606,21 @@ class AIChatViewModel(
                     role = MessageRole.MODEL,
                     text = finalText,
                     suggestedItems = suggestedItems,
-                    pendingDeletion = deletion.candidates
+                    pendingDeletion = deletion.candidates,
+                    slotProposal = slotProposal
                 )
-                _messages.value = _messages.value.filter { !it.isLoading } + reply
+                _messages.value = _messages.value.filter { !it.isLoading }.map { old ->
+                    val sameMeeting = slotProposal != null &&
+                        old.slotProposal?.request?.title.equals(slotProposal.request.title, ignoreCase = true)
+                    if (sameMeeting) old.copy(slotProposal = old.slotProposal?.copy(replaced = true)) else old
+                } + reply
                 // Chỉ lưu câu trả lời thật của AI (chỉ phần chữ); câu dự phòng khi AI lỗi không lưu
-                if (reply.text.isNotBlank()) persist(conversationId, reply, titleSource = promptText)
+                if (reply.text.isNotBlank()) {
+                    // Thẻ không được lưu, nên ghi các giờ đã gợi ý vào chữ để mở lại vẫn đọc được
+                    val savedText = if (slotProposal == null) reply.text
+                    else reply.text + "\n\nCác giờ đã gợi ý:\n" + slotProposal.options.joinToString("\n") { "• ${it.label}" }
+                    persist(conversationId, reply.copy(text = savedText), titleSource = promptText)
+                }
             } catch (e: Exception) {
                 Log.e("AIChat", "Error calling AI API", e)
                 var errorDesc = "Lỗi kết nối AI: ${e.localizedMessage ?: "Vui lòng thử lại"}"
@@ -682,7 +754,7 @@ class AIChatViewModel(
                     }
 
                     val dateStr = obj.optString("date", "").trim()
-                    val parsedDate = parseDateOrNull(dateStr) ?: defaultDate.also {
+                    val parsedDate = AiDateParser.parse(dateStr, LocalDate.now()) ?: defaultDate.also {
                         warnings.add(
                             if (dateStr.isBlank()) "AI không ghi ngày, tạm dùng ${it.format(DateTimeFormatter.ofPattern("dd/MM"))}"
                             else "Không đọc được ngày \"$dateStr\", tạm dùng ${it.format(DateTimeFormatter.ofPattern("dd/MM"))}"
@@ -781,36 +853,6 @@ class AIChatViewModel(
     private fun parseTime(timeStr: String, defaultTime: LocalTime): LocalTime =
         parseTimeOrNull(timeStr) ?: defaultTime
 
-    /** Đọc ngày dạng yyyy-MM-dd, dd/MM, dd/MM/yyyy, dd-MM-yyyy; null nếu không đọc được hoặc không hợp lệ. */
-    private fun parseDateOrNull(dateStr: String): LocalDate? {
-        if (dateStr.isBlank()) return null
-        return try {
-            LocalDate.parse(dateStr)
-        } catch (e: Exception) {
-            try {
-                val currentYear = LocalDate.now().year
-                if (dateStr.contains("/")) {
-                    val parts = dateStr.split("/")
-                    val day = parts[0].filter { it.isDigit() }.toInt()
-                    val month = parts[1].filter { it.isDigit() }.toInt()
-                    when (parts.size) {
-                        2 -> LocalDate.of(currentYear, month, day)
-                        3 -> LocalDate.of(parts[2].filter { it.isDigit() }.toInt().let { if (it < 100) 2000 + it else it }, month, day)
-                        else -> null
-                    }
-                } else if (dateStr.contains("-")) {
-                    val parts = dateStr.split("-")
-                    if (parts.size == 3) {
-                        if (parts[0].length == 4) LocalDate.of(parts[0].toInt(), parts[1].toInt(), parts[2].toInt())
-                        else LocalDate.of(parts[2].toInt(), parts[1].toInt(), parts[0].toInt())
-                    } else null
-                } else null
-            } catch (_: Exception) {
-                null
-            }
-        }
-    }
-
     private fun extractTimesFromText(text: String, userPrompt: String): List<AISuggestedScheduleItem> {
         val list = mutableListOf<AISuggestedScheduleItem>()
         val defaultDate = if (userPrompt.contains("mai", ignoreCase = true)) LocalDate.now().plusDays(1) else LocalDate.now()
@@ -820,8 +862,11 @@ class AIChatViewModel(
         val lines = text.split("\n")
 
         for (line in lines) {
+            // AI đang hỏi lại ("buổi sáng (8h-12h) hay chiều?"): không phải lịch đề xuất
+            if (line.contains("?")) continue
             val matcher = linePattern.matcher(line.trim())
             if (matcher.find()) {
+                if (matcher.group(3).orEmpty().first() in "()") continue
                 val startStr = matcher.group(1)?.replace("h", ":") ?: "08:00"
                 val endStr = matcher.group(2)?.replace("h", ":") ?: "09:00"
                 var titleStr = matcher.group(3)?.trim() ?: "Hoạt động"
@@ -871,8 +916,9 @@ class AIChatViewModel(
             headerRegex.find(line)?.let { m ->
                 val day = m.groupValues[1].toInt()
                 val month = m.groupValues[2].toInt()
-                val year = m.groupValues[3].takeIf { it.isNotEmpty() }?.toInt()?.let { if (it < 100) 2000 + it else it } ?: today.year
-                currentDate = try { LocalDate.of(year, month, day) } catch (_: Exception) { null }
+                val year = m.groupValues[3]
+                currentDate = if (year.isEmpty()) AiDateParser.withoutYear(day, month, today, AiDateParser.weekdayIn(line))
+                else AiDateParser.parse("$day/$month/$year", today)
                 return@let
             } ?: run {
                 val date = currentDate ?: return@run

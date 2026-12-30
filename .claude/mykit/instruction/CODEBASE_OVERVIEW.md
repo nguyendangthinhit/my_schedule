@@ -15,7 +15,7 @@ App Android native "My Schedule": quản lý lịch (việc cần làm, lịch n
 ```
 app/src/main/java/com/example/
   MainActivity.kt, MyApplication.kt   Application: tạo DB/Repository, kênh thông báo, seed mẫu, đặt lại chuông + widget
-  data/            AppDatabase (v9, migrations), AiChatHistoryRepository (lịch sử chat AI), StayRepository (nơi ở theo chặng), EventRepository (ghi tập trung), DashboardRepository,
+  data/            AppDatabase (v9, migrations), AiChatHistoryRepository (lịch sử chat AI), StayRepository (nơi ở theo chặng; `util/SlotFinder.kt` dùng để tính giờ họp), EventRepository (ghi tập trung), DashboardRepository,
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
   models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*

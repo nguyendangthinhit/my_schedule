@@ -119,3 +119,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** user di chuyển giữa nhiều nơi, muốn lịch hiện nơi ở và AI không xếp họp sai nơi. Ý ban đầu là thêm một trường dữ liệu.
 - **Quyết định (user đồng ý):** bảng `stays` theo chặng (nơi, từ, đến, màu) thay vì cột ở `events`, vì ngày trống lịch vẫn cần nơi ở và một ngày có thể có hai nơi. Hai chặng không chồng giờ. Lưu trên máy trước, có sẵn cột chung và xoá mềm; đồng bộ sau khi sửa doc và server ở repo `Agent`.
 - **Hệ quả:** tới khi đồng bộ xong, agent chính không biết nơi ở, và gỡ app là mất dữ liệu nơi ở.
+
+## 2026-12-30 — AI chỉ nêu điều kiện, app tự tính giờ họp
+- **Bối cảnh:** user muốn AI hỏi thêm rồi gợi ý vài giờ họp. AI tự nghĩ ra giờ dễ đụng lịch hoặc sai nơi ở.
+- **Quyết định (user duyệt hướng này):** AI hỏi phần còn thiếu rồi gửi `find_slots_json`; `SlotFinder` tính giờ từ Room. Thẻ chỉ cho thêm một giờ và kiểm tra lại lịch lúc bấm.
+- **Ngày không ghi năm:** lấy năm để ngày nằm từ 60 ngày trước hôm nay trở đi (`util/AiDateParser.kt`), nên "3/1" gõ ngày 30/12/2026 là 2027. Có ghi thứ thì lấy năm khớp với thứ.

@@ -16,9 +16,9 @@ object ChatContextWindow {
         val picked = ArrayDeque<ChatMessage>()
         var total = 0
         for (msg in usable.asReversed()) {
-            if (picked.isNotEmpty() && total + msg.text.length > maxChars) break
+            if (picked.isNotEmpty() && total + msg.textForModel.length > maxChars) break
             picked.addFirst(msg)
-            total += msg.text.length
+            total += msg.textForModel.length
         }
         return picked.dropWhile { it.role == MessageRole.MODEL }
     }

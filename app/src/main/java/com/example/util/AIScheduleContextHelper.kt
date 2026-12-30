@@ -2,6 +2,8 @@ package com.example.util
 
 import com.example.models.Event
 import com.example.models.EventCategory
+import com.example.models.Stay
+import com.example.models.StayCalendar
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -105,6 +107,22 @@ object AIScheduleContextHelper {
             }
         }
         return text to refMap
+    }
+
+    /** Nơi ở từ hôm nay trở đi và số ngày còn lại của tuần, để AI hỏi và xếp lịch đúng nơi. */
+    fun buildStayContext(stays: List<Stay>, today: LocalDate = LocalDate.now(), limit: Int = 20): String = buildString {
+        val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+        val left = today.until(sunday).days
+        append("--- [NƠI Ở CỦA NGƯỜI DÙNG: tên nơi | từ → đến] ---\n")
+        append(
+            if (left == 0) "Hôm nay là Chủ Nhật, ngày cuối của tuần này.\n"
+            else "Sau hôm nay, tuần này còn $left ngày (đến Chủ Nhật ${sunday.format(dateFormatter)}).\n"
+        )
+        val upcoming = stays.filter { it.end > today.atStartOfDay() }.sortedBy { it.start }.take(limit)
+        if (upcoming.isEmpty()) append("(Chưa ghi nơi ở nào)\n")
+        upcoming.forEach {
+            append("${it.placeName.replace(Regex("\\s+"), " ")} | ${StayCalendar.describeRange(it)}\n")
+        }
     }
 
     /**

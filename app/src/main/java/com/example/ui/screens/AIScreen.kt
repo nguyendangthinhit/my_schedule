@@ -41,7 +41,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.MyApplication
 import com.example.models.EventCategory
+import com.example.models.MeetingSlot
+import com.example.models.Stay
 import com.example.ui.components.AiConversationListSheet
+import com.example.ui.components.SlotChoiceCard
 import com.example.ui.theme.OnFixedLight
 import com.example.ui.theme.OnFixedLightVariant
 import com.example.ui.theme.greenBadgeTextColor
@@ -52,6 +55,7 @@ import com.example.viewmodel.ChatMessage
 import com.example.viewmodel.DeletionStatus
 import com.example.viewmodel.MessageRole
 import com.example.viewmodel.ScheduleViewModel
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -117,6 +121,11 @@ fun AIScreen(
     // Collect all schedule events from database
     val allEvents = scheduleViewModel?.events?.collectAsStateWithLifecycle()?.value ?: emptyList()
 
+    // Nơi ở: để AI biết và app không gợi ý họp trực tiếp ở nơi người dùng không có mặt
+    val stays by remember(context) {
+        (context.applicationContext as? MyApplication)?.stayRepository?.stays ?: flowOf(emptyList<Stay>())
+    }.collectAsStateWithLifecycle(emptyList())
+
     val todayEvents = remember(allEvents) {
         allEvents.filter {
             try {
@@ -150,6 +159,7 @@ fun AIScreen(
 
     val quickPrompts = listOf(
         "📚 Trong tuần và tuần trước mình có bao nhiêu buổi học?",
+        "🤝 Tìm giờ cho một buổi họp trong tuần này",
         "📊 Thống kê công việc & tỉ lệ hoàn thành tuần này",
         "⚡ Lập thời gian biểu hôm nay & điền vào lịch",
         "⏱️ Gợi ý cách phân bổ thời gian học tập & làm việc",
@@ -373,7 +383,7 @@ fun AIScreen(
                             if (message.isError) {
                                 val lastUserMsg = messages.findLast { it.role == MessageRole.USER }
                                 if (lastUserMsg != null) {
-                                    aiViewModel.sendMessage(lastUserMsg.text, scheduleSummary, allEvents, context)
+                                    aiViewModel.sendMessage(lastUserMsg.text, scheduleSummary, allEvents, context, stays)
                                 }
                             }
                         },
@@ -385,6 +395,14 @@ fun AIScreen(
                         },
                         onConfirmDeletion = { aiViewModel.confirmDeletion(message.id) },
                         onCancelDeletion = { aiViewModel.cancelDeletion(message.id) },
+                        onSelectSlot = { aiViewModel.selectSlot(message.id, it) },
+                        onAddSlot = {
+                            if (scheduleViewModel != null) {
+                                aiViewModel.takeSlot(message.id, allEvents)?.let { item ->
+                                    scheduleViewModel.addEvents(listOf(item.toEvent(availableCategories)), context)
+                                }
+                            }
+                        },
                         onAddSelectedToSchedule = { selectedItems ->
                             if (scheduleViewModel != null && selectedItems.isNotEmpty()) {
                                 val eventsToAdd = selectedItems.map { it.toEvent(availableCategories) }
@@ -414,7 +432,7 @@ fun AIScreen(
                             if (prompt.contains("học tập & làm việc", ignoreCase = true) || prompt.contains("phân bổ thời gian", ignoreCase = true)) {
                                 showStudyPlanner = true
                             } else if (!isLoading) {
-                                aiViewModel.sendMessage(prompt, scheduleSummary, allEvents, context)
+                                aiViewModel.sendMessage(prompt, scheduleSummary, allEvents, context, stays)
                             }
                         },
                         label = {
@@ -501,7 +519,7 @@ fun AIScreen(
                                         val text = inputText
                                         inputText = ""
                                         focusManager.clearFocus()
-                                        aiViewModel.sendMessage(text, scheduleSummary, allEvents, context)
+                                        aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays)
                                     }
                                 }
                             )
@@ -517,7 +535,7 @@ fun AIScreen(
                                 val text = inputText
                                 inputText = ""
                                 focusManager.clearFocus()
-                                aiViewModel.sendMessage(text, scheduleSummary, allEvents, context)
+                                aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays)
                             }
                         },
                         enabled = canSend,
@@ -1029,7 +1047,9 @@ fun ChatMessageItem(
     onToggleSelectAll: (Boolean) -> Unit,
     onAddSelectedToSchedule: (List<AISuggestedScheduleItem>) -> Unit,
     onConfirmDeletion: () -> Unit = {},
-    onCancelDeletion: () -> Unit = {}
+    onCancelDeletion: () -> Unit = {},
+    onSelectSlot: (MeetingSlot) -> Unit = {},
+    onAddSlot: () -> Unit = {}
 ) {
     val isUser = message.role == MessageRole.USER
 
@@ -1065,7 +1085,7 @@ fun ChatMessageItem(
 
         Column(
             horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
-            modifier = Modifier.widthIn(max = if (message.suggestedItems.isNotEmpty()) 340.dp else 310.dp)
+            modifier = Modifier.widthIn(max = if (message.suggestedItems.isNotEmpty() || message.slotProposal != null) 340.dp else 310.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(
@@ -1113,6 +1133,11 @@ fun ChatMessageItem(
                     onConfirm = onConfirmDeletion,
                     onCancel = onCancelDeletion
                 )
+            }
+
+            if (!isUser && message.slotProposal != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                SlotChoiceCard(proposal = message.slotProposal, onSelect = onSelectSlot, onAdd = onAddSlot)
             }
 
             // Actionable Suggestions Card if AI provided structured schedule items
