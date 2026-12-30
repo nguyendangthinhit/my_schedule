@@ -71,4 +71,13 @@ class StayCalendarTest {
         val secondQue = que.copy(id = "3", start = que.start.plusDays(30), end = que.end.plusDays(30))
         assertNotEquals("#22C55E", StayCalendar.suggestedColor("Huế", secondQue, stays + secondQue))
     }
+
+    /** Kéo từ server về có thể có hai chặng chồng nhau; app không tự lưu như vậy. */
+    @Test
+    fun overlappingStays_mergeOnlyAtTheSamePlace_andAllShow() {
+        val longer = que.copy(id = "3", placeName = "quê ", start = que.start.plusDays(1), end = que.end.plusHours(3))
+        val merged = StayCalendar.mergeAdjacent(listOf(que, longer, daNang))
+        assertEquals(listOf(que.start to longer.end, daNang.start to daNang.end), merged.map { it.start to it.end })
+        assertEquals(3, StayCalendar.segmentsOn(listOf(que, longer, daNang), LocalDate.of(2026, 12, 31)).size)
+    }
 }

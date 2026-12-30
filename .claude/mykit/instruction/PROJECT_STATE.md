@@ -15,12 +15,12 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 ## 2. Hạ tầng và tích hợp
 | Thành phần | Trạng thái |
 |---|---|
-| Room | v9, migration 2→…→6 tay, 6→7, 7→8, 8→9 AutoMigration; test migration 3→4 tới 8→9; không còn destructive migration |
+| Room | v10, migration 2→…→6 tay, 6→7 tới 9→10 AutoMigration; test migration 3→4 tới 9→10; không còn destructive migration |
 | Gemini / Groq | Tích hợp, failover và xoay key có code; Groq mặc định `gpt-oss-120b` |
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
 | Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), test với server giả; agent lịch (repo chính, Pha 3) đã có code nhưng chưa deploy nên chưa chạy thật |
 | CI | Không có |
-| Test tự động | Chạy 2026-12-30: 199 test trong mã nguồn, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
+| Test tự động | Chạy 2026-12-30: 221 test trong mã nguồn, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).
@@ -32,7 +32,8 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 - ✅ Room v7, v8: migration trên dữ liệu thật máy Samsung giữ đủ (2026-12-11, agent kiểm bằng sqlite).
 - ✅ Lịch sử chat AI nhiều cuộc chat (lưu Room, mở lại, xoá): user test tay trên Samsung đạt 2026-12-12.
 - 🧪 Code xong, chưa chạy thật (chờ agent lịch): đồng bộ (kéo/đẩy, xoá mềm), màn kết nối quét QR.
-- 🧪 Nơi ở trên lịch (tô màu theo chặng, Room v9): code xong 2026-12-30, có test và ảnh chụp Robolectric; chưa cài lên máy, chưa đồng bộ.
+- 🧪 Nơi ở trên lịch (tô màu theo chặng, Room v9): code xong 2026-12-30, có test và ảnh chụp Robolectric; chưa cài lên máy. Đồng bộ `stays` code xong cùng ngày, test với server giả, chưa chạy với agent lịch thật.
+- 🧪 Thời tiết không bịa số, khả năng mưa theo buổi (Room v10): code xong 2026-12-30, chưa cài lên máy.
 - 🧪 AI gợi ý khoảng 3 giờ họp, chọn một (tính theo lịch và nơi ở): code xong 2026-12-30, test với AI giả; chưa thử AI thật, chưa cài lên máy.
 - 🔲 Chưa có: chính sách quyền riêng tư.
 - ⛔ Không làm: chưa có quyết định "không làm" nào được ghi.

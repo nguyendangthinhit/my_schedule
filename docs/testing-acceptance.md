@@ -7,6 +7,7 @@
 | `viewmodel/EventSourceAndMergeTest.kt` | Nhãn nguồn sự kiện; sửa sự kiện giữ `source`, `external_id`, địa điểm, ghi chú chuông |
 | `data/Migration7To8Test.kt`, `data/AiChatHistoryRepositoryTest.kt`, `viewmodel/ChatContextWindowTest.kt` | Migration v7→v8; lưu/xoá/sắp xếp cuộc chat AI; chọn tin gửi kèm theo giới hạn ký tự |
 | `data/Migration8To9Test.kt`, `data/StayRepositoryTest.kt`, `models/StayCalendarTest.kt` | Migration v8→v9; lưu/sửa/xoá nơi ở, chặn chồng giờ, cùng nơi cùng màu; cắt chặng theo ngày, câu mô tả |
+| `data/Migration9To10Test.kt`, `models/DayWeatherTest.kt`, `network/WeatherSyncRepositoryTest.kt`, `widget/WidgetWeatherTest.kt`, `ui/DayWeatherSectionTest.kt` | Migration v9→v10; tính buổi giống agent chính; lỗi mạng giữ bản cũ, thiếu số để trống; widget và khung thời tiết khi chưa có dự báo |
 | `util/SlotFinderTest.kt`, `viewmodel/SlotSuggestionFlowTest.kt`, `util/AiDateParserTest.kt` | Giờ trống theo lịch, nơi ở, lúc đổi nơi ở; luồng chat hỏi → thẻ chọn một giờ → thêm (AI giả); ngày không có năm |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
@@ -64,6 +65,10 @@
 14b. Nơi ở (chưa test trên máy): thêm "Quê" 28/12 đến 09:00 31/12 và "Đà Nẵng" 09:00 31/12 đến hết 3/1 → tháng/tuần/ngày tô đúng màu, ngày 31 chia hai màu; thêm chặng chồng giờ → báo lỗi, không lưu; sửa, xoá chặng; cài đè từ bản v8 giữ đủ lịch và chat; xem cả giao diện sáng và tối.
 
 14c. Gợi ý giờ họp (chưa test với AI thật): ghi nơi ở như 14b, nhắn "xếp trong tuần này 1 buổi họp với Bạn về dự án start up" → AI hỏi gộp một tin, chưa hiện thẻ; trả lời "offline ở Đà Nẵng, buổi chiều, 1 tiếng" → thẻ khoảng 3 giờ, không giờ nào lúc còn ở quê hay trùng lịch; chọn một, bấm thêm → đúng một sự kiện; nhắn "giờ khác" → các giờ mới. Thử cả Groq và Gemini.
+
+14d. Thời tiết (chưa test trên máy): bật thời tiết, có mạng → khung thời tiết có mưa %, chạm mở được các buổi, có dòng nguồn và giờ cập nhật; bật chế độ máy bay, mở lại app → vẫn số cũ, giờ cập nhật không đổi; cài mới khi không có mạng → "Chưa có dự báo thời tiết", widget không hiện nhiệt độ; tắt thời tiết → app và widget không hiện.
+
+14e. Đồng bộ nơi ở (chưa test trên máy): ca 11 đến 14 ở `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10.
 
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.

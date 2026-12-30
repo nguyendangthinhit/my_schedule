@@ -36,7 +36,7 @@ Ngày rà soát code: 2026-11-20. Code là source of truth. Mục "chưa có th�
 | Repository | `data/EventRepository.kt`, `DashboardRepository.kt` | Điểm ghi tập trung (đặt `updated_at`, `dirty`, xóa mềm) |
 | DAO/Entity | `data/dao`, `data/entities` | Truy cập Room |
 | AI | `network/GeminiApiService.kt`, `GroqApiService.kt`, `util/AiConfigHelper.kt`, `util/AIScheduleContextHelper.kt` | Gọi model, xoay key, failover; dựng ngữ cảnh lịch cho AI |
-| Thời tiết / ngày lễ | `network/Weather*`, `CalendarApiService.kt`, `CalendarSyncRepository.kt` | Lấy dữ liệu công khai, cache vào Room |
+| Thời tiết / ngày lễ | `network/Weather*`, `CalendarApiService.kt`, `CalendarSyncRepository.kt` | Lấy dữ liệu công khai, cache vào Room. Thời tiết lỗi thì giữ bản cũ, không tự dựng số |
 | Widget | `widget/` (3 provider: Small, Compact, Micro) | Hiển thị lịch ở màn hình chính |
 | Phân tích | `analytics/AnalyticsEngine.kt` | Thống kê năng suất |
 
@@ -50,7 +50,7 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v9)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v10)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
@@ -77,7 +77,7 @@ Truy vấn đọc trong `ScheduleDao.kt` đã lọc `deleted_at IS NULL` (kể c
 ```
 boards 1 ──< events 1 ──< reminders
                       └──< event_completions
-holidays, weather_forecasts: độc lập (cache)
+holidays, weather_forecasts, weather_hours: độc lập (cache)
 ```
 Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_id` đều `ON DELETE CASCADE` (vì xóa mềm nên cascade thật hầu như không chạy).
 
@@ -90,9 +90,10 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 | `sync_rejections` | `table_name`, `row_id`, `updated_at`, `error` (v7; dòng bị agent lịch từ chối, không gửi lại tới khi sửa) | Không (cục bộ) |
 | `ai_conversations` | `id` (UUID), `title` (câu hỏi đầu, tối đa 60 ký tự), `created_at`, `updated_at` (v8) | Không (cục bộ) |
 | `ai_chat_messages` | `id`, `conversation_id` (FK, xoá theo cuộc chat), `role` (`user`/`model`), `text`, `created_at` (v8; chỉ chữ, không lưu thẻ đề xuất) | Không (cục bộ) |
-| `stays` | `id` (UUID), `place_name`, `start_at`, `end_at` (`yyyy-MM-ddTHH:mm` giờ Việt Nam, `end_at` không tính vào chặng), `color_hex`, `created_at`, `updated_at`, `deleted_at`, `dirty` (v9; nơi ở theo chặng, các chặng không chồng nhau) | Chưa (đã có cột chung; chờ doc và server ở repo `Agent`) |
+| `stays` | `id` (UUID), `place_name`, `start_at`, `end_at` (`yyyy-MM-ddTHH:mm` giờ Việt Nam, `end_at` không tính vào chặng), `color_hex`, `created_at`, `updated_at`, `deleted_at`, `dirty` (v9; nơi ở theo chặng, các chặng không chồng nhau) | Có (doc 14, bảng thứ năm; chặng kéo về có thể chồng nhau, vẫn lưu và hiện cả hai) |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
-| `weather_forecasts` | `date` (khóa), `tempAvg/Min/Max`, `weatherEmoji`, `conditionDescription`, `updatedAt` | Không |
+| `weather_forecasts` | `date` (khóa), `tempMin`, `tempMax`, `weatherCode`, `rainChance`, `updatedAt`; thiếu số nào thì để null | Không |
+| `weather_hours` | `time` (khóa, `yyyy-MM-ddTHH:mm`), `temperature`, `rainChance`, `rain`, `cloudCover`, `weatherCode`; buổi tính lúc hiện (`models/DayWeather.kt`) | Không |
 
 ### 2.2 Quy ước
 - Khóa chính bảng sync: UUID dạng String. 10 danh mục mặc định có UUID cố định (`data/DefaultBoards.kt`, dạng `00000000-0000-4000-a000-0000000000NN`).
@@ -102,7 +103,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 
 ### 2.3 Migration
 - Khai báo trong `AppDatabase.kt`: `MIGRATION_2_3`, `MIGRATION_3_4` (số → UUID, thêm cột sync), `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id` + unique index). Schema xuất ra `app/schemas/.../6.json` (`exportSchema = true`).
-- AutoMigration 6→7, 7→8, 8→9 (v9 thêm bảng `stays`).
+- AutoMigration 6→7, 7→8, 8→9 (v9 thêm bảng `stays`), 9→10 (thêm `weather_hours`, bỏ cột chữ của `weather_forecasts` và xoá dự báo cũ vì có thể là số bịa).
 - Đã bỏ `fallbackToDestructiveMigration` (2026-11-21): thiếu/lỗi migration thì app báo lỗi, không xóa dữ liệu. Mọi đổi schema sau này bắt buộc có migration và test.
 - Migration test: có (`app/src/test/java/com/example/data/Migration3To4Test.kt`, `SoftDeleteAndRepositoryTest.kt`).
 
@@ -135,7 +136,7 @@ Chưa rà soát. Chưa có thông tin.
 |---|---|
 | AI xóa/ghi sai | Thẻ xác nhận trước khi xóa/thêm (`AIDeletionConfirmCard`) |
 | Lộ API key | Mã hoá khi lưu trên máy (2026-12-26); nhắc người dùng tự tạo lại key khi lộ |
-| Log lộ nội dung lịch/key | Đã giảm 2026-12-11: không log tiền tố key; Gemini không log HTTP (key trong URL); Groq, ngày lễ, thời tiết log BASIC (dòng request/response, không header, không nội dung). Còn log `finishReason` |
+| Log lộ nội dung lịch/key | Đã giảm 2026-12-11: không log tiền tố key; Gemini (key trong URL) và thời tiết (toạ độ trong URL) không log HTTP; Groq, ngày lễ log BASIC (dòng request/response, không header, không nội dung). Còn log `finishReason` |
 | Backup đám mây | Tắt (`allowBackup="false"`, 2026-12-27); xem mục 3.6 |
 | Bản release | `isMinifyEnabled = false`; chưa có cấu hình release riêng |
 

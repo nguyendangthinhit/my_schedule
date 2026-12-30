@@ -30,6 +30,9 @@ class FakeCalendarAgentServer {
     /** Mã HTTP ép cho mọi yêu cầu (401, 500...); null = bình thường. */
     var forcedHttpCode: Int? = null
 
+    /** Mã HTTP ép riêng cho lượt kéo của một bảng. */
+    val pullHttpCodes = mutableMapOf<String, Int>()
+
     val pushedRows = CopyOnWriteArrayList<Pair<String, Map<String, Any?>>>()
     val pullRequests = CopyOnWriteArrayList<Pair<String, String?>>()
     val authHeaders = CopyOnWriteArrayList<String?>()
@@ -66,6 +69,7 @@ class FakeCalendarAgentServer {
 
     private fun handlePull(table: String, after: String?): MockResponse {
         pullRequests += table to after
+        pullHttpCodes[table]?.let { return MockResponse().setResponseCode(it) }
         val page = pullPages[table to after] ?: PullPage(emptyList(), after, false)
         return json(mapOf("rows" to page.rows, "next" to page.next, "has_more" to page.hasMore))
     }

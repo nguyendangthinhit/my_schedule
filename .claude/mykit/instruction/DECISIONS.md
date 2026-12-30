@@ -124,3 +124,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** user muốn AI hỏi thêm rồi gợi ý vài giờ họp. AI tự nghĩ ra giờ dễ đụng lịch hoặc sai nơi ở.
 - **Quyết định (user duyệt hướng này):** AI hỏi phần còn thiếu rồi gửi `find_slots_json`; `SlotFinder` tính giờ từ Room. Thẻ chỉ cho thêm một giờ và kiểm tra lại lịch lúc bấm.
 - **Ngày không ghi năm:** lấy năm để ngày nằm từ 60 ngày trước hôm nay trở đi (`util/AiDateParser.kt`), nên "3/1" gõ ngày 30/12/2026 là 2027. Có ghi thứ thì lấy năm khớp với thứ.
+
+## 2026-12-30 — Đồng bộ nơi ở; thời tiết không bao giờ tự dựng số
+- **Bối cảnh:** agent lịch đã nhận bảng `stays`; user giao làm theo `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. App từng tự dựng 7 ngày dự báo khi lỗi mạng, widget tự hiện "32°C, nắng".
+- **Quyết định:** `stays` đồng bộ như bốn bảng kia (thay phần "chỉ lưu trên máy" ở quyết định nơi ở phía trên), nhưng không đặt lại chuông. Lưu số liệu thời tiết theo giờ, tính buổi lúc hiện, cùng công thức với `agent-core/agent_core/weather.py`. Lỗi thì giữ bản cũ kèm giờ cập nhật; migration v10 xoá dự báo cũ vì không phân biệt được thật hay bịa.
+- **Chưa làm:** dự báo theo nơi ở (chờ user chọn).

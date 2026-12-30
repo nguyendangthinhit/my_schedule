@@ -22,13 +22,14 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 ## Luồng 3. Xem lịch (ngày/tuần/tháng/năm)
 - Bắt đầu: tab "Lịch trình" → chọn chế độ.
 - Kết quả: hiển thị sự kiện, lịch âm, ngày lễ, thời tiết nếu bật. Chỉ đọc.
+- Thời tiết: nhiệt độ, khả năng mưa, giờ cập nhật, nguồn Open-Meteo.com; chạm để xem Sáng/Trưa/Chiều/Tối (hôm nay chỉ tính giờ còn lại). Mất mạng: giữ bản cũ kèm giờ cập nhật; chưa có bản nào: "Chưa có dự báo thời tiết". Quay lại app khi dự báo quá 1 giờ thì tự lấy lại.
 
 ## Luồng 3b. Nơi ở trên lịch
 - Bắt đầu: tab "Lịch trình", bấm dòng có biểu tượng ghim dưới thanh chọn ngày.
 - Bước: nhập nơi (hoặc bấm nơi đã có), từ ngày/giờ, đến ngày/giờ, màu. Không chọn giờ thì tính từ đầu ngày / đến hết ngày. Cùng nơi thì cùng màu.
 - Kết quả: lịch tháng tô nền ô ngày (trái là 0 giờ, phải là 24 giờ), lịch tuần và ngày tô theo trục giờ; phần thông tin ngày ghi ví dụ "Quê đến 09:00 → Đà Nẵng từ 09:00".
 - Lỗi/ngoại lệ: hai chặng chồng giờ thì không lưu, báo tên chặng bị trùng. Xoá chặng không đụng tới sự kiện.
-- Chỉ lưu trên máy, chưa đồng bộ. AI đọc nơi ở khi trả lời (Luồng 4c).
+- Đồng bộ với agent lịch như sự kiện; không đặt lại chuông hay làm mới widget. AI đọc nơi ở khi trả lời (Luồng 4c).
 
 ## Luồng 4. AI lên lịch hàng loạt (dán danh sách)
 - Bắt đầu: tab "Trợ lý AI", dán danh sách buổi học/việc.

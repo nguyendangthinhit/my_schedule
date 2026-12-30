@@ -7,13 +7,13 @@ App Android là client duy nhất. Không có server riêng. Nguồn: `app/src/m
 |---|---|---|---|---|
 | Google Gemini | `https://generativelanguage.googleapis.com/` | `POST v1beta/models/{model}:generateContent` | API key trong query `key=` | Prompt + ngữ cảnh lịch |
 | Groq (tương thích OpenAI) | `https://api.groq.com/` | `POST openai/v1/chat/completions` | Header `Authorization: Bearer <key>` | Messages + ngữ cảnh lịch |
-| Open-Meteo | `https://api.open-meteo.com/` | `GET v1/forecast` (`latitude`, `longitude`, `daily`, `hourly`, `timezone=Asia/Ho_Chi_Minh`, `forecast_days=7`) | Không cần | Tọa độ máy (`util/WeatherLocationResolver`: vị trí hiện tại → vị trí lần trước → Đà Nẵng 16.0544, 108.2022) |
+| Open-Meteo | `https://api.open-meteo.com/` | `GET v1/forecast` (`latitude`, `longitude`, `daily`, `hourly`, `timezone=Asia/Ho_Chi_Minh`, `forecast_days=7`) | Không cần (ghi nguồn "Open-Meteo.com" cạnh dự báo) | Tọa độ máy (`util/WeatherLocationResolver`: vị trí hiện tại → vị trí lần trước → Đà Nẵng 16.0544, 108.2022) |
 | Nager.Date | `https://date.nager.at/` | `GET api/v3/PublicHolidays/{year}/{countryCode}`, `GET api/v3/NextPublicHolidays/{countryCode}` | Không cần | Năm, mã nước (VN) |
 
 ## 2. Trách nhiệm
 - App: dựng prompt, giữ key, xoay key/failover, đọc phản hồi, xác nhận với người dùng trước khi ghi/xóa, cache thời tiết/ngày lễ vào Room.
 - Nhà cung cấp AI: sinh văn bản; không giữ trạng thái của app.
-- Open-Meteo, Nager: trả dữ liệu công khai.
+- Open-Meteo, Nager: trả dữ liệu công khai. Open-Meteo lấy theo giờ `temperature_2m`, `precipitation_probability`, `precipitation`, `cloud_cover`, `weathercode`; theo ngày thêm `precipitation_probability_max`. Lỗi, trả rỗng hay thiếu số: app giữ bản đã lưu hoặc để trống, không tự điền.
 
 ## 3. Định dạng AI
 Yêu cầu (rút gọn): hệ thống prompt + lịch sử chat + (với Gemini) `maxOutputTokens` 8192 theo ghi chú trong `project_state.md` (chưa đối chiếu code).
@@ -42,7 +42,7 @@ Phản hồi AI phải chứa khối đặc biệt để app đọc:
 
 ## 5. Bảo mật giữa hai bên
 - Key do người dùng nhập, lưu trong SharedPreferences đã mã hoá bằng Android Keystore (`AiKeyVault`). Gemini truyền key qua query string.
-- Tất cả qua HTTPS. `HttpLoggingInterceptor`: Gemini NONE (key trong query), Groq/ngày lễ/thời tiết BASIC.
+- Tất cả qua HTTPS. `HttpLoggingInterceptor`: Gemini NONE (key trong query), thời tiết không gắn (toạ độ trong query), Groq/ngày lễ BASIC.
 - Dữ liệu tối thiểu mỗi bên giữ: app giữ toàn bộ lịch; nhà cung cấp AI chỉ nhận phần lịch trong prompt (từ 14 ngày trước, tối đa 200 mục, bỏ Ngày lễ). Nhà cung cấp có lưu hay không: theo chính sách của họ, chưa kiểm tra.
 
 ## 6. Cài đặt và kiểm tra

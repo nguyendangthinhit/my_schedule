@@ -257,18 +257,36 @@ internal interface ScheduleDao {
     // ==========================================
     // WEATHER FORECASTS (Local cache only, excluded from sync)
     // ==========================================
-    @Query("SELECT * FROM weather_forecasts WHERE date >= :startDate AND date <= :endDate ORDER BY date ASC")
-    fun getWeatherForecastsForRange(startDate: String, endDate: String): Flow<List<WeatherForecastEntity>>
-
     @Query("SELECT * FROM weather_forecasts ORDER BY date ASC")
     fun getAllWeatherForecasts(): Flow<List<WeatherForecastEntity>>
+
+    @Query("SELECT * FROM weather_hours ORDER BY time ASC")
+    fun getAllWeatherHours(): Flow<List<WeatherHourEntity>>
 
     @Query("SELECT * FROM weather_forecasts WHERE date = :date LIMIT 1")
     suspend fun getWeatherForDate(date: String): WeatherForecastEntity?
 
+    @Query("SELECT MAX(updatedAt) FROM weather_forecasts")
+    suspend fun getWeatherUpdatedAt(): Long?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWeatherForecasts(forecasts: List<WeatherForecastEntity>)
 
-    @Query("DELETE FROM weather_forecasts WHERE date < :cutoffDate")
-    suspend fun deleteOldWeatherForecasts(cutoffDate: String)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertWeatherHours(hours: List<WeatherHourEntity>)
+
+    @Query("DELETE FROM weather_forecasts")
+    suspend fun clearWeatherForecasts()
+
+    @Query("DELETE FROM weather_hours")
+    suspend fun clearWeatherHours()
+
+    /** Thay toàn bộ, không trộn: bản mới có thể là của nơi khác. */
+    @Transaction
+    suspend fun replaceWeather(days: List<WeatherForecastEntity>, hours: List<WeatherHourEntity>) {
+        clearWeatherForecasts()
+        clearWeatherHours()
+        insertWeatherForecasts(days)
+        insertWeatherHours(hours)
+    }
 }

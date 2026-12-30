@@ -25,8 +25,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.models.DayWeather
 import com.example.models.Event
 import com.example.models.EventCategory
+import com.example.ui.components.DayWeatherSection
+import com.example.ui.components.RainChanceLabel
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.getThemedBgColor
 import com.example.ui.theme.getThemedBorderColor
@@ -50,7 +53,7 @@ fun HomeScreen(
     val showLunarCalendar by viewModel.showLunarCalendar.collectAsState()
     val showWeather by viewModel.showWeather.collectAsState()
     val weatherMap by viewModel.weatherMap.collectAsState()
-    val effectiveWeatherMap = if (showWeather) weatherMap else emptyMap()
+    val effectiveWeatherMap = if (showWeather) weatherMap.orEmpty() else emptyMap()
     var selectedCategoryFilter by remember { mutableStateOf<EventCategory?>(null) }
 
     val today = LocalDate.now()
@@ -88,6 +91,7 @@ fun HomeScreen(
                     selectedDate = selectedDate,
                     showLunarCalendar = showLunarCalendar,
                     weatherMap = effectiveWeatherMap,
+                    weatherReady = showWeather && weatherMap != null,
                     onGoToToday = {
                         viewModel.setSelectedDate(today)
                     }
@@ -202,7 +206,8 @@ fun HomeScreen(
 fun HeaderDateSection(
     selectedDate: LocalDate,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
+    weatherReady: Boolean = false,
     onGoToToday: () -> Unit = {}
 ) {
     val lunarDate = remember(selectedDate) { LunarCalendarHelper.convertSolarToLunar(selectedDate) }
@@ -282,33 +287,7 @@ fun HeaderDateSection(
                 }
 
                 // Hàng 2: ⛅  31°/26°C (như trong ảnh mẫu)
-                if (weather != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = weather.weatherEmoji,
-                            fontSize = 18.sp
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "${weather.tempMax}°/${weather.tempMin}°C",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (isToday && weather.remainingDayForecast != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "• ${weather.remainingDayForecast}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
+                DayWeatherSection(selectedDate, weather, weatherReady, Modifier.padding(top = 4.dp))
             }
         }
 
@@ -349,7 +328,7 @@ fun WeekDateCarousel(
     selectedDate: LocalDate,
     events: List<Event> = emptyList(),
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
     listState: androidx.compose.foundation.lazy.LazyListState = rememberLazyListState(),
     onSelectDate: (LocalDate) -> Unit
 ) {
@@ -422,7 +401,7 @@ fun WeekDateCarousel(
                         if (dateWeather != null) {
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
-                                 text = dateWeather.weatherEmoji,
+                                 text = dateWeather.emoji,
                                  fontSize = 9.5.sp
                             )
                         }
@@ -437,6 +416,7 @@ fun WeekDateCarousel(
                             color = if (isSelected) Color(0xFFFEF08A) else if (hasHoliday) Color(0xFFEF4444) else if (lunarDate.isImportantLunarDay) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                         )
                     }
+                    RainChanceLabel(dateWeather, isSelected, weatherMap.isNotEmpty())
                 }
             }
         }

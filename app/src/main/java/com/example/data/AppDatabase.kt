@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.RenameColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -22,17 +23,19 @@ import com.example.sync.SyncDao
         EventCompletionEntity::class,
         HolidayEntity::class,
         WeatherForecastEntity::class,
+        WeatherHourEntity::class,
         SyncRejectionEntity::class,
         AiConversationEntity::class,
         AiChatMessageEntity::class,
         StayEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 6, to = 7, spec = AppDatabase.Migration6To7Spec::class),
         AutoMigration(from = 7, to = 8), // v8: thêm bảng lịch sử chat AI (chỉ cục bộ)
-        AutoMigration(from = 8, to = 9) // v9: thêm bảng nơi ở `stays` (hiện chỉ cục bộ)
+        AutoMigration(from = 8, to = 9), // v9: thêm bảng nơi ở `stays`
+        AutoMigration(from = 9, to = 10, spec = AppDatabase.Migration9To10Spec::class)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -53,6 +56,18 @@ abstract class AppDatabase : RoomDatabase() {
     @RenameColumn(tableName = "boards", fromColumnName = "deletedAt", toColumnName = "deleted_at")
     class Migration6To7Spec : AutoMigrationSpec {
         override fun onPostMigrate(db: SupportSQLiteDatabase) = markSeedDataNotForSync(db)
+    }
+
+    /**
+     * v10: thời tiết lưu mã trời và khả năng mưa, thêm bảng `weather_hours`. Xoá dự báo đã lưu, vì bản cũ tự dựng số
+     * khi mất mạng nên không phân biệt được thật hay bịa; mở app có mạng là có lại.
+     */
+    @DeleteColumn(tableName = "weather_forecasts", columnName = "tempAvg")
+    @DeleteColumn(tableName = "weather_forecasts", columnName = "weatherEmoji")
+    @DeleteColumn(tableName = "weather_forecasts", columnName = "conditionDescription")
+    @DeleteColumn(tableName = "weather_forecasts", columnName = "remainingDayForecast")
+    class Migration9To10Spec : AutoMigrationSpec {
+        override fun onPostMigrate(db: SupportSQLiteDatabase) = db.execSQL("DELETE FROM weather_forecasts")
     }
 
     companion object {

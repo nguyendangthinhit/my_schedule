@@ -17,10 +17,11 @@ sealed interface StaySaveResult {
     data class Overlaps(val existing: Stay) : StaySaveResult
 }
 
-/** Các chặng nơi ở, lưu trong Room (hiện chỉ trên máy). */
+/** Các chặng nơi ở, lưu trong Room và đồng bộ với agent lịch. [onLocalWrite] được gọi sau mỗi lần người dùng ghi. */
 class StayRepository(
     private val db: AppDatabase,
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    private val onLocalWrite: () -> Unit = {}
 ) {
     private val dao: StayDao get() = db.stayDao()
 
@@ -38,7 +39,7 @@ class StayRepository(
         if (place.isEmpty()) return StaySaveResult.BlankPlace
         if (!end.isAfter(start)) return StaySaveResult.EndNotAfterStart
 
-        return db.withTransaction {
+        val result = db.withTransaction {
             val rows = dao.getStays()
             val others = rows.filter { it.id != id }
             val clash = StayCalendar.overlapping(others.mapNotNull { it.toStayOrNull() }, start, end).firstOrNull()
@@ -51,18 +52,23 @@ class StayRepository(
                 startAt = start.toString(),
                 endAt = end.toString(),
                 colorHex = colorHex,
-                updatedAt = time,
+                updatedAt = stampAfter(current?.updatedAt, time),
                 dirty = true
             )
             val recolored = others
                 .filter { StayCalendar.samePlace(it.placeName, place) && !it.colorHex.equals(colorHex, ignoreCase = true) }
-                .map { it.copy(colorHex = colorHex, updatedAt = time, dirty = true) }
+                .map { it.copy(colorHex = colorHex, updatedAt = stampAfter(it.updatedAt, time), dirty = true) }
             dao.upsert(recolored + saved)
             StaySaveResult.Saved
         }
+        if (result == StaySaveResult.Saved) onLocalWrite()
+        return result
     }
 
-    suspend fun delete(id: String) = dao.softDelete(id, now())
+    suspend fun delete(id: String) {
+        dao.softDelete(id, now())
+        onLocalWrite()
+    }
 }
 
 /** Null nếu mốc thời gian không đọc được, để một dòng hỏng không làm sập màn lịch. */

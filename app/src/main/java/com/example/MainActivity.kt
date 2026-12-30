@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.MyScheduleTheme
@@ -48,13 +49,23 @@ class MainActivity : ComponentActivity() {
         scheduleViewModel.initThemeSettings(this@MainActivity)
         scheduleViewModel.initNotificationSettings(this@MainActivity)
         scheduleViewModel.initWeatherSettings(this@MainActivity)
-        if (WeatherHelper.isWeatherEnabled(this@MainActivity) && !WeatherHelper.hasLocationPermission(this@MainActivity)) {
+        if (!WeatherHelper.isWeatherEnabled(this@MainActivity)) {
+          // Đang tắt thời tiết: không lấy vị trí, không gọi dịch vụ
+        } else if (!WeatherHelper.hasLocationPermission(this@MainActivity)) {
           locationPermissionLauncher.launch(
             arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)
           )
         } else {
           scheduleViewModel.refreshWeather(this@MainActivity)
         }
+      }
+
+      // Lần đầu đã lấy ở trên; quay lại app thì chỉ lấy khi dự báo đã cũ
+      var openedBefore by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+      LifecycleStartEffect(Unit) {
+        if (openedBefore) scheduleViewModel.refreshWeatherIfStale(this@MainActivity)
+        openedBefore = true
+        onStopOrDispose { }
       }
 
       val themeMode by scheduleViewModel.themeMode.collectAsState()

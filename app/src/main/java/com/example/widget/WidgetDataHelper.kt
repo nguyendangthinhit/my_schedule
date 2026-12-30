@@ -3,10 +3,12 @@ package com.example.widget
 import android.content.Context
 import com.example.R
 import com.example.data.AppDatabase
+import com.example.models.DayWeather
 import com.example.models.Event
 import com.example.models.EventCategory
 import com.example.util.DateUtils
 import com.example.util.LunarCalendarHelper
+import com.example.util.WeatherHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -274,17 +276,21 @@ object WidgetDataHelper {
         val lunarDate = LunarCalendarHelper.convertSolarToLunar(today)
         val lunarStr = "ÂL ${lunarDate.day}/${lunarDate.month}"
 
-        val todayWeather = try {
-            dao.getWeatherForDate(todayStr)
+        // Không có dự báo thì nói là chưa có, không hiện số mặc định
+        val weatherOn = WeatherHelper.isWeatherEnabled(context)
+        val weather = if (!weatherOn) null else try {
+            dao.getWeatherForDate(todayStr)?.let { DayWeather.from(listOf(it), emptyList()).firstOrNull() }
         } catch (e: Exception) {
             null
         }
-
-        val weatherEmoji = todayWeather?.weatherEmoji ?: "☀️"
-        val weatherTemp = "${todayWeather?.tempAvg ?: 32}°C"
-        val weatherDesc = todayWeather?.conditionDescription ?: "Nắng quang đãng"
-        val weatherFull = "$weatherEmoji $weatherTemp • $weatherDesc"
-        val weatherShort = "$weatherEmoji $weatherTemp"
+        val weatherShort = weather?.let { w ->
+            listOfNotNull(w.emoji.ifEmpty { null }, w.tempAvg?.let { "$it°C" }).joinToString(" ")
+        }.orEmpty()
+        val weatherFull = when {
+            weather != null -> listOf(weatherShort, weather.description).filter { it.isNotEmpty() }.joinToString(" • ")
+            weatherOn -> "Chưa có dự báo"
+            else -> ""
+        }
 
         WidgetDisplayData(
             microMiniDate = DateUtils.formatWidgetMicroMiniDate(today),

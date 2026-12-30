@@ -191,4 +191,12 @@ class SlotFinderTest {
         assertTrue(result.options.all { it.warnings.single().contains("Hạn nộp báo cáo") })
         assertNull(SlotFinder.clashWith(result.best!!, listOf(deadline)))
     }
+
+    @Test
+    fun `overlapping stays at two places count as being at neither`() {
+        val both = stays + stay("Huế", "2027-01-01T00:00", "2027-01-04T00:00")
+        val day = LocalDate.of(2027, 1, 2)
+        assertTrue(SlotFinder.find(request(from = day, to = day), emptyList(), both, now).options.isEmpty())
+        assertEquals(3, SlotFinder.find(request(from = day, to = day), emptyList(), stays, now).options.size)
+    }
 }

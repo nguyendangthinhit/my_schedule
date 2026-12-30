@@ -30,7 +30,7 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | Thuật ngữ | Nghĩa |
 |---|---|
 | Allowlist (đã bỏ, D-25) | Danh sách ID Zalo từng được nhận lệnh. Kênh app xác thực bằng token (D-26) |
-| Định tuyến lai | Lệnh có tiền tố (`/code`, `/lich`, `/trangthai`, `/duyet`) đi thẳng bằng luật, không gọi model; tin tự nhiên mới gọi model chọn công cụ |
+| Định tuyến lai | Lệnh có tiền tố (`/code`, `/lich`, `/trangthai`, `/duyet`) đi thẳng bằng luật, không gọi model; tin tự nhiên mới gọi model chọn công cụ. Riêng `/lich` do model đọc, luật làm dự phòng (D-39) |
 | Duyệt (`/duyet <mã>`) | Bước xác nhận trên web (nút duyệt) hoặc app (nút, hoặc `/duyet <mã>` trong chat app) trước mọi hành động ghi (sửa code, ghi lịch, đẩy git) |
 | Job | Một lần chạy agent code: có mã riêng, lưu SQLite, chạy nền; tóm tắt ngắn về kênh đã gửi, bản đầy đủ lưu file log (xem được trên web) |
 | Log job có cấu trúc | Bản ghi gồm mã job, dự án, task, thời điểm, kết quả, commit; là điểm nối cho phạm vi 2 |
@@ -49,7 +49,8 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | `external_id` | Cột của `events`: mã ở nguồn ngoài, để chạy lại không tạo trùng |
 | `updatedAt` | Mốc thời gian dùng giải xung đột đồng bộ: lấy bản mới hơn |
 | RLS | Row Level Security của Postgres. Hiện không dùng làm đường truy cập của app (xem D-08) |
-| Bảng đồng bộ | `events`, `boards`, `reminders`, `event_completions`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ |
+| Nơi ở (`stays`) | Khoảng thời gian chủ ở một nơi, nhập trong my_schedule. Dùng để tô màu lịch và tránh xếp họp trực tiếp sai nơi |
+| Bảng đồng bộ | `events`, `boards`, `reminders`, `event_completions`, `stays`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ |
 
 ## 2. Sổ quyết định
 
@@ -81,6 +82,7 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-24 | 11/12 | Lịch: `date`/`start_time`/`end_time` là giờ Việt Nam (agent chính đổi giờ nguồn ngoài trước khi ghi); giữ riêng `description` và `reminder_note`; `has_reminder` chỉ ở app, bật mặc định cho sự kiện mới kéo về; `/sync/v1/status` trả `server_time` | `calendar-data-model.md` mục 3.1, `calendar-sync-my-schedule.md` mục 3.3 |
 | D-25 | 12/12 | Bỏ kênh Zalo (code và doc cũ ở `zalo_cu/`). Kênh từ xa là app Android riêng của agent, nối qua relay Cloudflare (Worker + Durable Object, không lưu tin); lõi mở kết nối ra, không nhận vào. Thay phần Zalo của D-14, D-17, D-18, D-23 và phần Go của D-16. Web localhost vẫn là giao diện chính. Bảo mật server để sau theo chốt của user | `app-channel.md`, `system-architecture.md`, `development-roadmap.md` |
 | D-26 | 12/12 | Thiết kế kênh app: hội thoại là kênh `app`, tách khỏi web (D-17); bảng job hiện mọi job; duyệt ở web và app (D-23); hai token cố định (`LAPTOP_TOKEN`, `APP_TOKEN`) trong secret Worker, app nhận token bằng QR trên web; relay không lưu, bên kia offline thì báo `peer_offline`; app bù tin bằng `history`, chống trùng theo (`app`, `id`) | `app-channel.md` |
+| D-41 | 30/12 | Thêm bảng đồng bộ `stays` (nơi ở theo chặng). Chủ nhập và sửa trong my_schedule; agent chính chỉ đọc qua MCP, tên nơi không gửi cho model | `calendar-data-model.md` mục 3.4b, `calendar-agent-mcp-tools.md` |
 
 ## 3. Quyết định đang chờ
 

@@ -37,12 +37,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.MyApplication
+import com.example.models.DayWeather
 import com.example.models.Event
 import com.example.models.EventCategory
 import com.example.models.Stay
 import com.example.models.StayCalendar
 import com.example.models.StaySegment
 import com.example.network.ApiSyncResult
+import com.example.ui.components.DayWeatherSection
+import com.example.ui.components.RainChanceLabel
 import com.example.ui.components.StayDayLabel
 import com.example.ui.components.StayLegendBar
 import com.example.ui.components.StayManagerSheet
@@ -86,7 +89,8 @@ fun CalendarScreen(
     val isSyncing by viewModel.isSyncing.collectAsState()
     val syncResult by viewModel.syncResult.collectAsState()
     val weatherMap by viewModel.weatherMap.collectAsState()
-    val effectiveWeatherMap = if (showWeather) weatherMap else emptyMap()
+    val effectiveWeatherMap = if (showWeather) weatherMap.orEmpty() else emptyMap()
+    val weatherReady = showWeather && weatherMap != null
 
     var currentViewMode by remember { mutableStateOf(CalendarViewMode.MONTH) }
     var activeDate by remember { mutableStateOf(LocalDate.now()) }
@@ -148,6 +152,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        weatherReady = weatherReady,
                         stays = stays,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
@@ -160,6 +165,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        weatherReady = weatherReady,
                         stays = stays,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
@@ -172,6 +178,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        weatherReady = weatherReady,
                         stays = stays,
                         onSelectDate = { selectedDate ->
                             if (activeDate == selectedDate) {
@@ -434,6 +441,7 @@ fun CalendarScreen(
                 events = allEvents.filter { it.date == dialogSelectedDate },
                 showLunarCalendar = showLunarCalendar,
                 weather = effectiveWeatherMap[dialogSelectedDate],
+                weatherReady = weatherReady,
                 staySegments = StayCalendar.segmentsOn(stays, dialogSelectedDate),
                 onDismiss = { showDayDetailsDialog = false },
                 onAddNewEvent = {
@@ -538,7 +546,7 @@ fun CalendarDateNavHeader(
     viewMode: CalendarViewMode,
     activeDate: LocalDate,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onToday: () -> Unit
@@ -602,7 +610,7 @@ fun CalendarDateNavHeader(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (dayWeather != null) {
+                if (dayWeather != null && (dayWeather.emoji.isNotEmpty() || dayWeather.tempAvg != null)) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Surface(
                         shape = RoundedCornerShape(4.dp),
@@ -610,7 +618,7 @@ fun CalendarDateNavHeader(
                         border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                     ) {
                         Text(
-                            text = "${dayWeather.weatherEmoji} ${dayWeather.tempAvg}°C",
+                            text = listOfNotNull(dayWeather.emoji.ifEmpty { null }, dayWeather.tempAvg?.let { "$it°C" }).joinToString(" "),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -826,7 +834,8 @@ fun DayScheduleContent(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
+    weatherReady: Boolean = false,
     stays: List<Stay> = emptyList(),
     onEventClick: (Event) -> Unit,
     onToggleCompletion: (Event) -> Unit
@@ -921,33 +930,7 @@ fun DayScheduleContent(
                     StayDayLabel(staySegments, Modifier.padding(top = 4.dp))
 
                     // Hàng 2: Thời tiết ⛅ 31°/26°C
-                    if (weather != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = weather.weatherEmoji,
-                                fontSize = 18.sp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "${weather.tempMax}°/${weather.tempMin}°C",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Normal,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (isToday && weather.remainingDayForecast != null) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "• ${weather.remainingDayForecast}",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
+                    DayWeatherSection(activeDate, weather, weatherReady, Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -1204,7 +1187,8 @@ fun DayScheduleView(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
+    weatherReady: Boolean = false,
     stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit,
@@ -1247,6 +1231,7 @@ fun DayScheduleView(
             events = dayEvents,
             showLunarCalendar = showLunarCalendar,
             weatherMap = weatherMap,
+            weatherReady = weatherReady,
             stays = stays,
             onEventClick = onEventClick,
             onToggleCompletion = onToggleCompletion
@@ -1516,7 +1501,7 @@ fun WeekCalendarGridCard(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
     stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit
@@ -1613,7 +1598,7 @@ fun WeekCalendarGridCard(
                             if (colWeather != null) {
                                 Spacer(modifier = Modifier.width(1.5.dp))
                                 Text(
-                                    text = colWeather.weatherEmoji,
+                                    text = colWeather.emoji,
                                     fontSize = 8.sp
                                 )
                             }
@@ -1626,6 +1611,7 @@ fun WeekCalendarGridCard(
                                 color = if (isSelected) Color(0xFFFEF08A) else if (hasHoliday) Color(0xFFEF4444) else if (lunar.isImportantLunarDay) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                             )
                         }
+                        RainChanceLabel(colWeather, isSelected, weatherMap.isNotEmpty())
                     }
                 }
             }
@@ -1801,7 +1787,8 @@ fun WeekScheduleView(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
+    weatherReady: Boolean = false,
     stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit,
@@ -1943,33 +1930,7 @@ fun WeekScheduleView(
                         StayDayLabel(StayCalendar.segmentsOn(stays, activeDate), Modifier.padding(top = 4.dp))
 
                         // Hàng 2: ⛅  31°/26°C
-                        if (selectedWeather != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = selectedWeather.weatherEmoji,
-                                    fontSize = 18.sp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${selectedWeather.tempMax}°/${selectedWeather.tempMin}°C",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (isSelectedToday && selectedWeather.remainingDayForecast != null) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "• ${selectedWeather.remainingDayForecast}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
+                        DayWeatherSection(activeDate, selectedWeather, weatherReady, Modifier.padding(top = 4.dp))
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -2135,7 +2096,7 @@ fun MonthCalendarGridCard(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
     stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onDateDoubleClick: (LocalDate) -> Unit = {}
@@ -2290,7 +2251,7 @@ fun MonthCalendarGridCard(
                                     if (cellWeather != null) {
                                         Spacer(modifier = Modifier.width(1.5.dp))
                                         Text(
-                                            text = cellWeather.weatherEmoji,
+                                            text = cellWeather.emoji,
                                             fontSize = 8.5.sp,
                                             lineHeight = 10.sp
                                         )
@@ -2357,7 +2318,8 @@ fun MonthScheduleView(
     activeDate: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean = true,
-    weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    weatherMap: Map<LocalDate, DayWeather> = emptyMap(),
+    weatherReady: Boolean = false,
     stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onDateDoubleClick: (LocalDate) -> Unit = {},
@@ -2500,33 +2462,7 @@ fun MonthScheduleView(
                         StayDayLabel(StayCalendar.segmentsOn(stays, activeDate), Modifier.padding(top = 4.dp))
 
                         // Hàng 2: ⛅  31°/26°C
-                        if (selectedWeather != null) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = selectedWeather.weatherEmoji,
-                                    fontSize = 18.sp
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${selectedWeather.tempMax}°/${selectedWeather.tempMin}°C",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (isSelectedToday && selectedWeather.remainingDayForecast != null) {
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "• ${selectedWeather.remainingDayForecast}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
+                        DayWeatherSection(activeDate, selectedWeather, weatherReady, Modifier.padding(top = 4.dp))
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -2647,7 +2583,8 @@ fun DayEventsPopupDialog(
     date: LocalDate,
     events: List<Event>,
     showLunarCalendar: Boolean,
-    weather: com.example.data.entities.WeatherForecastEntity? = null,
+    weather: DayWeather? = null,
+    weatherReady: Boolean = false,
     staySegments: List<StaySegment> = emptyList(),
     onDismiss: () -> Unit,
     onAddNewEvent: () -> Unit,
@@ -2738,82 +2675,7 @@ fun DayEventsPopupDialog(
                 StayDayLabel(staySegments, Modifier.padding(top = 8.dp))
 
                 // Thông tin thời tiết của ngày được chọn
-                if (weather != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = weather.weatherEmoji,
-                                        fontSize = 24.sp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column {
-                                        Text(
-                                            text = weather.conditionDescription,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "Nhiệt độ TB: ${weather.tempAvg}°C",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    border = androidx.compose.foundation.BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "🌡️ ${weather.tempMin}° - ${weather.tempMax}°C",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (!weather.remainingDayForecast.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
-                                Spacer(modifier = Modifier.height(5.dp))
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = "🌤️ ${weather.remainingDayForecast}",
-                                        fontSize = 11.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        lineHeight = 14.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                DayWeatherSection(date, weather, weatherReady, Modifier.padding(top = 8.dp), initiallyExpanded = true)
             }
         },
         text = {

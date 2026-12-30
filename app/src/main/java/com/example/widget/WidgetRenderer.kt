@@ -210,6 +210,7 @@ object WidgetRenderer {
         // Date and Weather
         views.setTextViewText(R.id.tv_compact_date, data.fullDate)
         views.setTextViewText(R.id.tv_compact_weather, data.weatherShort)
+        views.setViewVisibility(R.id.tv_compact_weather, if (data.weatherShort.isEmpty()) View.GONE else View.VISIBLE)
 
         // Open App to Home ("Việc cần làm")
         val openAppIntent = Intent(context, MainActivity::class.java).apply {

@@ -17,6 +17,6 @@ interface StayDao {
     @Upsert
     suspend fun upsert(stays: List<StayEntity>)
 
-    @Query("UPDATE stays SET deleted_at = :now, updated_at = :now, dirty = 1 WHERE id = :id AND deleted_at IS NULL")
+    @Query("UPDATE stays SET deleted_at = :now, updated_at = MAX(:now, updated_at + 1), dirty = 1 WHERE id = :id AND deleted_at IS NULL")
     suspend fun softDelete(id: String, now: Long)
 }

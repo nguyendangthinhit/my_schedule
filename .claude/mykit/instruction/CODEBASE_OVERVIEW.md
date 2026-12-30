@@ -15,10 +15,10 @@ App Android native "My Schedule": quản lý lịch (việc cần làm, lịch n
 ```
 app/src/main/java/com/example/
   MainActivity.kt, MyApplication.kt   Application: tạo DB/Repository, kênh thông báo, seed mẫu, đặt lại chuông + widget
-  data/            AppDatabase (v9, migrations), AiChatHistoryRepository (lịch sử chat AI), StayRepository (nơi ở theo chặng; `util/SlotFinder.kt` dùng để tính giờ họp), EventRepository (ghi tập trung), DashboardRepository,
+  data/            AppDatabase (v10, migrations), AiChatHistoryRepository (lịch sử chat AI), StayRepository (nơi ở theo chặng; `util/SlotFinder.kt` dùng để tính giờ họp), EventRepository (ghi tập trung), DashboardRepository,
                    DefaultBoards (UUID cố định 10 danh mục), SampleDataSeeder, TimeProvider
-  data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast
-  models/          Event, EventInstance, ai/AISuggestedScheduleItem, dashboard/*
+  data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast + WeatherHour, Stay
+  models/          Event, EventInstance, Stay, DayWeather, ai/AISuggestedScheduleItem, dashboard/*
   sync/            Đồng bộ với agent lịch (doc 14): SyncApi, SyncEngine, SyncDao, SyncRowMappers, SyncTables, SyncWorker/SyncScheduler, SyncConnection + SyncQrPayload (kết nối bằng QR), token Keystore, con trỏ DataStore. UI: `ui/components/SyncSettingsCard.kt` + `viewmodel/SyncSettingsViewModel.kt`
   network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
@@ -34,7 +34,7 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 ```
 
 ## 4. Entry point, state
-`MainActivity` → `AppNavigation` → `MainScreen`/`add_event`. `MyApplication` giữ `database` và `repository` (lazy), ViewModel lấy từ đây; `onCreate` đặt múi giờ mặc định của tiến trình là Asia/Ho_Chi_Minh và đặt lại khi nhận `ACTION_TIMEZONE_CHANGED`. Thời tiết làm mới từ `MainActivity` khi mở app (xin quyền vị trí trước nếu chưa có). Cài đặt (theme, key AI, bật/tắt chuông, lịch âm, thời tiết) trong SharedPreferences (`AiConfigHelper`, `NotificationHelper`, `ThemeHelper`). Cờ seed mẫu: `sample_data_prefs`.
+`MainActivity` → `AppNavigation` → `MainScreen`/`add_event`. `MyApplication` giữ `database` và `repository` (lazy), ViewModel lấy từ đây; `onCreate` đặt múi giờ mặc định của tiến trình là Asia/Ho_Chi_Minh và đặt lại khi nhận `ACTION_TIMEZONE_CHANGED`. Thời tiết làm mới từ `MainActivity` khi mở app (xin quyền vị trí trước nếu chưa có) và khi quay lại app nếu dự báo quá 1 giờ; hiện bằng `ui/components/WeatherViews.kt`, tính buổi ở `models/DayWeather.kt`. Cài đặt (theme, key AI, bật/tắt chuông, lịch âm, thời tiết) trong SharedPreferences (`AiConfigHelper`, `NotificationHelper`, `ThemeHelper`). Cờ seed mẫu: `sample_data_prefs`.
 
 ## 5. Module chính
 | Component | Vai trò / nguồn dữ liệu |
@@ -49,10 +49,10 @@ app/schemas/       Room schema export (4.json ... 7.json)     app/src/test/  uni
 | `NotificationHelper` | Đặt/hủy AlarmManager, `rescheduleAllAlarmsAndRefreshWidgets`; 3 kênh (sound, silent, important); `showImportantNotification` (heads-up + full-screen intent), `canUseFullScreenIntent` |
 
 ## 6. Data flow
-Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget; `EventRepository.onLocalWrite` hẹn đồng bộ sau 5 giây. Đồng bộ: `SyncWorker` → `SyncEngine` đẩy dòng dirty rồi kéo theo con trỏ (boards → events → reminders → event_completions); có thay đổi thì đặt lại chuông + widget. Chưa có token thì bỏ qua (offline như cũ). AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
+Thao tác UI → ViewModel → `EventRepository` → Room → Flow → UI. Sau ghi: đặt lại chuông và làm mới widget; `EventRepository.onLocalWrite` hẹn đồng bộ sau 5 giây. Đồng bộ: `SyncWorker` → `SyncEngine` đẩy dòng dirty rồi kéo theo con trỏ (boards → events → reminders → event_completions → stays; `stays` không đụng chuông/widget); có thay đổi thì đặt lại chuông + widget. Chưa có token thì bỏ qua (offline như cũ). AI: tin nhắn + lịch Room → Gemini/Groq → thẻ UI → người dùng xác nhận → Repository. Thời tiết/ngày lễ: API → Room (cache) → UI.
 
 ## 7. Database
-Room `schedule_database` v9. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`), AutoMigration 6→7 (`events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`; Room dựng lại bảng vì minSdk 28 chưa có RENAME COLUMN) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. AutoMigration 7→8 thêm `ai_conversations`, `ai_chat_messages`; 8→9 thêm `stays`. Bảng sync: boards, events, reminders, event_completions; cache: holidays, weather_forecasts; chỉ cục bộ: sync_rejections, ai_conversations, ai_chat_messages, stays (có sẵn cột chung để đồng bộ sau).
+Room `schedule_database` v10. Migration `MIGRATION_2_3`, `MIGRATION_3_4`, `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id`), AutoMigration 6→7 (`events.start_date`→`date`, `boards` snake_case, bảng `sync_rejections`; Room dựng lại bảng vì minSdk 28 chưa có RENAME COLUMN) trong `AppDatabase.kt`; không còn `fallbackToDestructiveMigration`. Bảng và cột: `docs/architecture.md` Phần 2. AutoMigration 7→8 thêm `ai_conversations`, `ai_chat_messages`; 8→9 thêm `stays`; 9→10 thêm `weather_hours`, dọn `weather_forecasts`. Bảng sync: boards, events, reminders, event_completions, stays; cache: holidays, weather_forecasts, weather_hours; chỉ cục bộ: sync_rejections, ai_conversations, ai_chat_messages.
 
 ## 8. Xác thực và phân quyền
 Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATIONS (xin ở `MainScreen`, `SettingsScreen`), báo thức chính xác, USE_FULL_SCREEN_INTENT (Android 14+ có thể cần cấp trong Cài đặt).

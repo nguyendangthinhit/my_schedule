@@ -10,7 +10,7 @@ Doc này là cửa thứ nhất trong hai cửa vào agent lịch (`calendar-dat
 - App chủ động kết nối ra; điện thoại không mở cổng, server không gọi vào app.
 - Room là bản làm việc: widget, chuông báo, offline đọc Room. Mất mạng thì app vẫn chạy đủ, chỉ chậm đồng bộ.
 - Đồng bộ hai chiều, tăng dần, chạy lại nhiều lần vẫn an toàn.
-- Bảng đồng bộ: `boards`, `events`, `reminders`, `event_completions`, theo đúng thứ tự này (cha trước con). Cột và quy tắc dữ liệu theo doc 13; doc này không lặp lại.
+- Bảng đồng bộ: `boards`, `events`, `reminders`, `event_completions`, `stays` (D-41), theo đúng thứ tự này (cha trước con). Cột và quy tắc dữ liệu theo doc 13; doc này không lặp lại.
 - Người dùng được sửa, dời, xoá mềm qua cửa này. Luật "không xoá/dời" chỉ áp cho cửa MCP.
 
 ## 2. Luồng
@@ -25,7 +25,7 @@ Doc này là cửa thứ nhất trong hai cửa vào agent lịch (`calendar-dat
  3. Áp vào Room (1 transaction/trang) → đặt lại chuông → làm mới widget
 ```
 
-Mỗi lần đồng bộ: push hết bốn bảng, rồi pull hết bốn bảng. Push trước để thay đổi của người dùng lên server trước khi kéo về.
+Mỗi lần đồng bộ: push hết năm bảng, rồi pull hết năm bảng. Push trước để thay đổi của người dùng lên server trước khi kéo về.
 
 ## 3. API (đề xuất)
 
@@ -43,6 +43,7 @@ Một tiền tố `/sync/v1`. JSON, UTF-8. Mọi yêu cầu kèm `Authorization:
 | Có, `updated_at` gửi lên nhỏ hơn hoặc bằng | `stale`: không ghi, trả kèm bản server |
 | Sai dữ liệu (thiếu trường, giờ kết thúc trước giờ bắt đầu, cha không tồn tại) | `rejected` + mã lỗi. Dòng cha chưa có trên server thì mã phải đúng là `parent_missing` (app dựa vào mã này, mục 4.1) |
 
+- `stays`: thiếu trường là `missing_field`; sai định dạng giờ hoặc màu, ngày không có thật, tên rỗng là `invalid_value`; `end_at` không sau `start_at` là `end_before_start`. Không có `parent_missing`. Chồng giờ với chặng khác vẫn `applied`.
 - Ra: `{ "results": [ { "id", "status", "error"?, "server_row"? } ] }`. Một dòng lỗi không làm hỏng cả lô.
 - Server tự đặt `server_updated_at` (mục 5). Server bỏ qua giá trị client gửi cho `server_updated_at`, `user_id`, `source`, `external_id` của dòng đã có (hai cột sau chỉ đặt khi tạo; dòng app tạo có `source = app`).
 - Bằng nhau thì bản server thắng, để kết quả xác định.
@@ -89,11 +90,13 @@ Lỗi từng dòng (`rejected`) nằm trong kết quả 200, xem mục 4.
    - Có, `dirty = true`: so `updated_at`; bản mới hơn thắng. Bản Room thắng thì giữ, lần push sau đẩy lên. Ghi log xung đột.
 3. Khi ghi đè, giữ nguyên cột chỉ có ở app: `dirty`, `is_triggered`, `notification_id`, và các cột đã hoãn khỏi đích (doc 13 mục 3.6). Không được xoá trạng thái chuông vì một lần pull. Dòng `events` mới (chưa có ở Room) mà chưa hoàn thành thì đặt `has_reminder = true` (doc 13 mục 3.1).
 4. Dòng của chính app vừa push sẽ quay về ở lần pull (đã có `server_updated_at` mới). Cùng `updated_at` thì bỏ qua, không đụng Room.
+5. `stays`: ghi thẳng dòng kéo về, không chạy bước kiểm tra chồng giờ của màn nhập. Hai chặng chồng nhau thì vẫn hiện cả hai để chủ sửa.
 
 ### 4.3 Sau khi pull có thay đổi
 
 - Sự kiện mới hoặc đổi giờ/nhắc: đặt lại AlarmManager. Sự kiện hoặc nhắc nhở bị xoá mềm: huỷ chuông.
 - Làm mới 3 widget (2x2, 4x2, 2x1).
+- `stays` đổi: chỉ vẽ lại lịch, không đụng chuông và widget.
 - Khởi động lại máy hoặc cập nhật app: luồng đặt lại chuông đọc Room (đã có dữ liệu đồng bộ).
 
 ### 4.4 Khi nào chạy
@@ -116,6 +119,8 @@ App chạy offline như hiện nay, không đồng bộ, không báo lỗi. Dòn
 - Một lớp kiểm tra dùng chung cho cả hai cửa (kiểu dữ liệu, giờ, khoá ngoại); khác nhau ở quyền: cửa đồng bộ cho sửa/xoá mềm, cửa MCP thì không.
 - Ghi qua MCP (`create_event`, `complete_event`) cũng đặt `updated_at` bằng giờ server, trigger đặt `server_updated_at`, nên app kéo về được như mọi thay đổi khác.
 - Supabase: trigger đặt `server_updated_at = clock_timestamp()` mỗi lần insert/update, sau khi giữ một khoá ghi chung (`pg_advisory_xact_lock`) tới lúc commit. Dùng `now()` mà không khoá thì hai lần ghi chồng nhau có thể làm con trỏ pull bỏ sót dòng; index (`server_updated_at`, `id`) cho mỗi bảng đồng bộ; unique (`source`, `external_id`) ở `events`.
+- Server không ràng buộc hai chặng `stays` chồng giờ. Chủ lùi mốc rời quê và mốc đến Đà Nẵng cùng lúc thì app đẩy hai dòng; dòng tới trước có thể tạm chồng lên bản cũ của dòng kia và bị từ chối oan. App đã chặn lúc nhập.
+- Thêm bảng đồng bộ thì đưa server lên trước, app sau: app gặp HTTP 400 (`unknown_table`) là dừng cả lần đồng bộ, sự kiện cũng không về.
 - Không xoá cứng ở giai đoạn đầu. Dọn dòng xoá mềm lâu ngày để sau (cần mọi thiết bị đã kéo về trước khi dọn).
 
 ## 6. Lần đồng bộ đầu và 10 danh mục mặc định
@@ -182,6 +187,12 @@ File đó viết trước D-08 (07/11), cho app nối thẳng Supabase. So với
 8. Cài lại app, quét QR: kéo đủ dữ liệu, không nhân đôi 10 danh mục, không đè tên/màu danh mục đã sửa.
 9. Token sai hoặc bị thu hồi (đã tạo token mới): app báo trong Cài đặt, vẫn dùng offline.
 10. Dòng sai dữ liệu: bị `rejected`, các dòng khác vẫn lên; app hiện số dòng lỗi.
+11. Thêm "Quê" và "Đà Nẵng" trong app: server có đủ hai dòng; cài lại app và quét QR thì kéo về đủ, đúng màu.
+12. Dời mốc chuyển nơi ở (sửa hai chặng liền nhau) lúc offline rồi đồng bộ: cả hai dòng `applied`.
+13. Xoá một chặng: server có `deleted_at`, `list_stays` không còn trả về.
+14. App chưa có `stays` vẫn đồng bộ bình thường với server mới.
+
+Phía server của ca 11 đến 13 có test trong `calendar-agent/test/sync.test.ts` (2026-12-30); phần trên điện thoại chờ app.
 
 ## 11. Việc còn mở
 

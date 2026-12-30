@@ -461,7 +461,7 @@ fun SettingsScreen(viewModel: ScheduleViewModel) {
                     SettingSwitchRow(
                         icon = Icons.Default.WbSunny,
                         title = "Hiển thị thông tin thời tiết",
-                        subtitle = "Dự báo thời tiết & nhiệt độ theo vị trí thiết bị",
+                        subtitle = "Dự báo Open-Meteo.com theo vị trí thiết bị",
                         checked = showWeather,
                         onCheckedChange = { isChecked ->
                             if (isChecked) {

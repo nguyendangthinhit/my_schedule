@@ -12,7 +12,7 @@ import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.HolidayEntity
 import com.example.data.entities.ReminderEntity
-import com.example.data.entities.WeatherForecastEntity
+import com.example.models.DayWeather
 import com.example.models.DEFAULT_REMINDER_OFFSET_MINS
 import com.example.models.Event
 import com.example.models.EventCategory
@@ -21,12 +21,15 @@ import com.example.network.CalendarSyncRepository
 import com.example.network.WeatherSyncRepository
 import com.example.util.EventTimeRules
 import com.example.util.NotificationHelper
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+
+private const val WEATHER_MAX_AGE_MS = 60 * 60 * 1000L
 
 class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
 
@@ -51,6 +54,8 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
         com.example.util.WeatherHelper.setWeatherEnabled(context, show)
         if (show) {
             refreshWeather(context)
+        } else {
+            com.example.widget.WidgetUpdateHelper.updateAllWidgets(context.applicationContext)
         }
     }
 
@@ -169,35 +174,34 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
     private val _selectedDate = MutableStateFlow<LocalDate>(LocalDate.now())
     val selectedDate: StateFlow<LocalDate> = _selectedDate.asStateFlow()
 
-    // 7-day Weather Forecast State (rolling from today to today + 6 days)
-    val weatherMap: StateFlow<Map<LocalDate, WeatherForecastEntity>> = repository.allWeatherForecasts
+    /** Dự báo từ hôm nay tới 6 ngày sau; null khi chưa đọc xong từ Room. */
+    val weatherMap: StateFlow<Map<LocalDate, DayWeather>?> = repository.weather
         .map { list ->
             val today = LocalDate.now()
-            val end7 = today.plusDays(6)
-            list.mapNotNull { item ->
-                try {
-                    val date = LocalDate.parse(item.date)
-                    if (!date.isBefore(today) && !date.isAfter(end7)) {
-                        date to item
-                    } else null
-                } catch (e: Exception) {
-                    null
-                }
-            }.toMap()
-        }.stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+            list.filter { it.date in today..today.plusDays(6) }.associateBy { it.date }
+        }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
     private val weatherSyncRepo = WeatherSyncRepository(repository)
+    private var weatherJob: Job? = null
 
     /** Lấy dự báo theo vị trí máy (lần trước / Đà Nẵng nếu chưa lấy được), xem [WeatherLocationResolver]. */
     fun refreshWeather(context: Context) {
         val appContext = context.applicationContext
-        viewModelScope.launch {
-            try {
-                val (lat, lon) = com.example.util.WeatherLocationResolver.resolve(appContext)
-                weatherSyncRepo.sync7DaysWeather(lat = lat, lon = lon)
-            } catch (e: Exception) {
-                // Keep existing cached weather if offline
+        weatherJob?.cancel()
+        weatherJob = viewModelScope.launch {
+            val (lat, lon) = com.example.util.WeatherLocationResolver.resolve(appContext)
+            if (weatherSyncRepo.sync7DaysWeather(lat = lat, lon = lon)) {
+                com.example.widget.WidgetUpdateHelper.updateAllWidgets(appContext)
             }
+        }
+    }
+
+    /** Quay lại app: lấy lại nếu dự báo đã cũ hoặc lần trước không lấy được. */
+    fun refreshWeatherIfStale(context: Context) {
+        if (!_showWeather.value || weatherJob?.isActive == true) return
+        viewModelScope.launch {
+            val updatedAt = repository.getWeatherUpdatedAt() ?: 0L
+            if (System.currentTimeMillis() - updatedAt > WEATHER_MAX_AGE_MS) refreshWeather(context)
         }
     }
 

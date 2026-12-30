@@ -8,7 +8,7 @@ import java.util.UUID
 /**
  * Một chặng ở một nơi (quê, Đà Nẵng...), dùng để tô màu lịch.
  * `start_at`, `end_at`: "yyyy-MM-ddTHH:mm" theo giờ Việt Nam; `end_at` không tính vào chặng.
- * Có sẵn cột chung của bảng đồng bộ, nhưng hiện chỉ lưu trên máy vì agent lịch chưa có bảng này.
+ * Đồng bộ với agent lịch (doc 13 mục 3.4b); chỉ người dùng sửa được, agent chỉ đọc.
  */
 @Entity(tableName = "stays")
 data class StayEntity(

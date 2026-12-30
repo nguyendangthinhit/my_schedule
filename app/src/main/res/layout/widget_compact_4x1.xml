@@ -50,7 +50,7 @@
                 android:background="@drawable/widget_weather_pill_bg_light"
                 android:paddingHorizontal="4dp"
                 android:paddingVertical="1dp"
-                android:text="☀️ 32°C"
+                android:text=""
                 android:textColor="@color/widget_text_secondary_light"
                 android:textSize="9sp"
                 android:textStyle="bold" />

@@ -4,6 +4,7 @@ import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.ReminderEntity
+import com.example.data.entities.StayEntity
 import com.example.util.EventTimeRules
 
 /**
@@ -89,6 +90,17 @@ internal object SyncRowMappers {
             updatedAt = r.long("updated_at"), deletedAt = deletedAt, dirty = false
         )
     }
+
+    fun stayToRow(s: StayEntity): SyncRow = mapOf(
+        "id" to s.id, "place_name" to s.placeName, "start_at" to s.startAt, "end_at" to s.endAt,
+        "color_hex" to s.colorHex, "created_at" to s.createdAt, "updated_at" to s.updatedAt, "deleted_at" to s.deletedAt
+    )
+
+    fun stayFromRow(r: SyncRow): StayEntity = StayEntity(
+        id = r.str("id"), placeName = r.str("place_name"), startAt = r.str("start_at"), endAt = r.str("end_at"),
+        colorHex = r.str("color_hex"), createdAt = r.long("created_at"),
+        updatedAt = r.long("updated_at"), deletedAt = r.longOrNull("deleted_at"), dirty = false
+    )
 }
 
 // JSON số đi qua Moshi thành Double; epoch ms (< 2^53) vẫn chính xác.

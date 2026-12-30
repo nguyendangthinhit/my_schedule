@@ -8,7 +8,7 @@ Mục 3.6 đã đối chiếu với entity Room v5 (đọc 2026-11-20). Bản `m
 
 - Một nguồn sự thật: Supabase (Postgres), chỉ agent lịch truy cập (D-06, D-08).
 - Room trên điện thoại là bản sao làm việc; widget, chuông báo, chế độ offline đọc từ Room.
-- Bốn bảng đồng bộ: `events`, `boards`, `reminders`, `event_completions`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ.
+- Năm bảng đồng bộ: `events`, `boards`, `reminders`, `event_completions`, `stays` (thêm 2026-12-30, D-41). `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ.
 - Xoá luôn là xoá mềm để thiết bị khác biết bản ghi đã bị xoá.
 
 ## 2. Cột chung cho bảng đồng bộ
@@ -58,6 +58,24 @@ Mốc nhắc trước sự kiện: `id`, `event_id` (khoá ngoại), `remind_bef
 
 Lịch sử hoàn thành: `id`, `event_id` (khoá ngoại), `occurrence_date` (`yyyy-MM-dd`, ngày hoàn thành), `completed_at` (epoch ms), cộng cột chung. Mốc là ngày vì giai đoạn đầu chưa có sự kiện lặp (user chốt 2026-11-20).
 
+### 3.4b `stays`
+
+Nơi chủ ở, theo từng chặng (D-41). Bảng độc lập, không có khoá ngoại. Dùng bảng riêng vì ngày không có sự kiện vẫn cần nơi ở và một ngày có thể có hai nơi.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `id` | UUID | Sinh ở app |
+| `place_name` | text, có ít nhất một ký tự khác khoảng trắng | Tên do chủ đặt: "Quê", "Đà Nẵng" |
+| `start_at`, `end_at` | text `yyyy-MM-ddTHH:mm` | Giờ Việt Nam (D-24), không kèm múi giờ, không có giây. `end_at` không tính vào chặng: "hết 3/1" là `2027-01-04T00:00` |
+| `color_hex` | text `#RRGGBB` | Màu trên lịch |
+| `created_at` | epoch ms | |
+| Cột chung | Mục 2 | |
+
+- `end_at` phải sau `start_at`.
+- Hai tên giống nhau khi bỏ khoảng trắng hai đầu và không phân biệt hoa thường là cùng một nơi. Cùng nơi thì cùng màu: đổi màu một chặng, app cập nhật mọi chặng cùng nơi.
+- App không cho lưu hai chặng chồng giờ. Server **không** chặn (lý do ở doc 14 mục 5), nên bên đọc phải chịu được hai chặng chồng nhau.
+- Khoảng không có chặng nào nghĩa là "chưa ghi", không phải "ở nhà".
+
 ### 3.5 Không đồng bộ
 
 `holidays`, `weather_forecasts`: cache cục bộ trên điện thoại.
@@ -85,9 +103,10 @@ Tiến độ (đọc `my_schedule` commit `de7294d`, 2026-12-11): Room v6 thêm 
 ```
 boards 1 ── n events 1 ── n reminders
                     └──── n event_completions
+stays (đứng riêng)
 ```
 
-Thứ tự đồng bộ: `boards` → `events` → `reminders` → `event_completions` (cha trước, con sau).
+Thứ tự đồng bộ: `boards` → `events` → `reminders` → `event_completions` → `stays` (cha trước, con sau; `stays` không có cha, đặt cuối để lỗi của nó không chặn sự kiện).
 
 ## 5. Quy tắc dữ liệu
 
@@ -108,8 +127,8 @@ Luật "không xoá/dời" của agent lịch áp cho công cụ MCP mà các ag
 
 | Cửa | Ai dùng | Quyền |
 |---|---|---|
-| API đồng bộ | my_schedule | Đẩy/kéo đầy đủ, gồm sửa và xoá mềm do người dùng thực hiện |
-| Công cụ MCP | Agent chính (và sau này Calendar_Asisstant) | Không có công cụ xoá hay dời; chi tiết ở `calendar-agent-mcp-tools.md` |
+| API đồng bộ | my_schedule | Đẩy/kéo đầy đủ, gồm sửa và xoá mềm do người dùng thực hiện, cả `stays` |
+| Công cụ MCP | Agent chính (và sau này Calendar_Asisstant) | Không có công cụ xoá hay dời; `stays` chỉ đọc; chi tiết ở `calendar-agent-mcp-tools.md` |
 
 Nếu không tách, luật "không xoá/dời" sẽ mâu thuẫn với việc người dùng xoá sự kiện trong app.
 

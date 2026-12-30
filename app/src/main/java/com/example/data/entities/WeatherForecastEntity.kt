@@ -4,17 +4,26 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Bảng dữ liệu dự báo thời tiết cho 7 ngày liên tiếp kể từ ngày hôm nay.
- * Bảng này tự động cập nhật và làm mới khi bước sang ngày mới.
+ * Dự báo từng ngày, lấy từ Open-Meteo. Chỉ là cache trên máy, không đồng bộ.
+ * Cột null nghĩa là dịch vụ không trả số đó: để trống, không tự điền.
  */
 @Entity(tableName = "weather_forecasts")
 data class WeatherForecastEntity(
-    @PrimaryKey val date: String,             // Định dạng ISO: "yyyy-MM-dd"
-    val tempAvg: Int,                         // Nhiệt độ trung bình (°C)
-    val tempMin: Int,                         // Nhiệt độ thấp nhất (°C)
-    val tempMax: Int,                         // Nhiệt độ cao nhất (°C)
-    val weatherEmoji: String,                 // Emoji thời tiết (☀️, ⛅, 🌧️, ⛈️,...)
-    val conditionDescription: String,         // Mô tả trạng thái (Nắng ráo, Mưa rào nhẹ, Có mây,...)
-    val remainingDayForecast: String? = null, // Dự báo thời tiết thời gian còn lại của ngày (cho ngày hôm nay)
-    val updatedAt: Long = System.currentTimeMillis()
+    @PrimaryKey val date: String,   // "yyyy-MM-dd"
+    val tempMin: Int?,              // °C
+    val tempMax: Int?,              // °C
+    val weatherCode: Int?,          // mã trời WMO
+    val rainChance: Int?,           // khả năng mưa cao nhất trong ngày, %
+    val updatedAt: Long
+)
+
+/** Dự báo từng giờ, để tính theo buổi. Lượng mưa ở mốc 09:00 là mưa từ 08:00 đến 09:00. */
+@Entity(tableName = "weather_hours")
+data class WeatherHourEntity(
+    @PrimaryKey val time: String,   // "yyyy-MM-ddTHH:mm", giờ Việt Nam
+    val temperature: Double?,       // °C
+    val rainChance: Int?,           // %
+    val rain: Double?,              // mm
+    val cloudCover: Int?,           // %
+    val weatherCode: Int?
 )

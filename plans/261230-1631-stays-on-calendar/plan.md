@@ -34,4 +34,4 @@ Quy ước:
 - Lúc bấm thêm, app kiểm tra lại: giờ đã qua hoặc vừa có lịch khác thì không thêm. Có thẻ mới cho cùng buổi thì khoá thẻ cũ.
 
 ## Sau đó
-- Đồng bộ `stays`: sửa doc 13, doc 14, SQL và server ở repo `Agent`, copy doc về đây, rồi thêm vào `sync/`.
+- (Xong phía app 2026-12-30, xem `plans/261230-2240-stays-sync-and-honest-weather/plan.md`) Đồng bộ `stays`: sửa doc 13, doc 14, SQL và server ở repo `Agent`, copy doc về đây, rồi thêm vào `sync/`.

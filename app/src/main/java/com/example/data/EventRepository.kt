@@ -2,7 +2,9 @@ package com.example.data
 
 import com.example.data.dao.ScheduleDao
 import com.example.data.entities.*
+import com.example.models.DayWeather
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 /**
  * `updated_at` cho một lần ghi đè lên dòng có `updated_at` là [stored]. Dòng kéo từ server mang giờ server; đồng hồ
@@ -24,7 +26,8 @@ class EventRepository internal constructor(
     val allHolidays: Flow<List<HolidayEntity>> = scheduleDao.getAllHolidays()
     val allCompletions: Flow<List<EventCompletionEntity>> = scheduleDao.getAllCompletions()
     val allReminders: Flow<List<ReminderEntity>> = scheduleDao.getAllReminders()
-    val allWeatherForecasts: Flow<List<WeatherForecastEntity>> = scheduleDao.getAllWeatherForecasts()
+    val weather: Flow<List<DayWeather>> =
+        combine(scheduleDao.getAllWeatherForecasts(), scheduleDao.getAllWeatherHours(), DayWeather::from)
 
     // ==========================================
     // BOARDS (CENTRALIZED WRITES & READS)
@@ -270,14 +273,8 @@ class EventRepository internal constructor(
         scheduleDao.insertHolidays(holidays)
     }
 
-    fun getWeatherForecastsForRange(startDate: String, endDate: String): Flow<List<WeatherForecastEntity>> =
-        scheduleDao.getWeatherForecastsForRange(startDate, endDate)
+    suspend fun replaceWeather(days: List<WeatherForecastEntity>, hours: List<WeatherHourEntity>) =
+        scheduleDao.replaceWeather(days, hours)
 
-    suspend fun saveWeatherForecasts(forecasts: List<WeatherForecastEntity>, cutoffDate: String) {
-        scheduleDao.deleteOldWeatherForecasts(cutoffDate)
-        scheduleDao.insertWeatherForecasts(forecasts)
-    }
-
-    suspend fun getWeatherForDate(date: String): WeatherForecastEntity? =
-        scheduleDao.getWeatherForDate(date)
+    suspend fun getWeatherUpdatedAt(): Long? = scheduleDao.getWeatherUpdatedAt()
 }

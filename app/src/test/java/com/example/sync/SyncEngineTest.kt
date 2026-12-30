@@ -9,6 +9,7 @@ import com.example.data.SampleDataSeeder
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.ReminderEntity
+import com.example.data.entities.StayEntity
 import com.example.data.entities.SyncRejectionEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -330,6 +331,103 @@ class SyncEngineTest {
         engine.connect(SyncCredentials(fake.baseUrl(), "new-token"))
         assertTrue(engine.sync() is SyncOutcome.Success)
         assertEquals("Bearer new-token", fake.authHeaders.last())
+    }
+
+    private fun stay(id: String, updatedAt: Long = 100, dirty: Boolean = true) = StayEntity(
+        id = id, placeName = "Quê", startAt = "2026-12-28T00:00", endAt = "2026-12-31T09:00", colorHex = "#22C55E",
+        createdAt = 10, updatedAt = updatedAt, dirty = dirty
+    )
+
+    private fun serverStay(id: String, updatedAt: Long, place: String = "Đà Nẵng", deletedAt: Long? = null) = mapOf(
+        "id" to id, "place_name" to place, "start_at" to "2026-12-30T09:00", "end_at" to "2027-01-04T00:00",
+        "color_hex" to "#0EA5E9", "created_at" to 10L, "updated_at" to updatedAt, "deleted_at" to deletedAt,
+        "server_updated_at" to "2026-12-30T08:00:00Z"
+    )
+
+    @Test
+    fun stays_arePushedLast_withServerColumns_andRejectedOnesWait() = runBlocking {
+        dao.upsertStay(stay("s1"))
+        dao.upsertStay(stay("bad"))
+        dao.upsertBoard(board(dirty = true, updatedAt = 1))
+        assertEquals(3, dao.dirtyCount())
+        fake.onPush = { _, row ->
+            if (row["id"] == "bad") mapOf("id" to "bad", "status" to "rejected", "error" to "invalid_value")
+            else mapOf("id" to row["id"], "status" to "applied")
+        }
+        engine.sync()
+
+        assertEquals(listOf("boards", "stays", "stays"), fake.pushedRows.map { it.first })
+        val sent = fake.pushedRows.first { it.second["id"] == "s1" }.second
+        assertEquals("2026-12-28T00:00", sent["start_at"])
+        assertEquals("Quê", sent["place_name"])
+        assertFalse("cột chỉ có ở app không gửi", "dirty" in sent)
+        assertFalse(dao.stay("s1")!!.dirty)
+        assertTrue(dao.stay("bad")!!.dirty)
+
+        fake.pushedRows.clear()
+        engine.sync()
+        assertTrue(fake.pushedRows.isEmpty())
+    }
+
+    /** Chặng kéo về ghi thẳng dù chồng giờ với chặng trên máy, và không đặt lại chuông hay làm mới widget. */
+    @Test
+    fun stays_pulledOverlappingRowIsSaved_withoutTouchingAlarms() = runBlocking {
+        dao.upsertStay(stay("mine", dirty = false))
+        fake.pullPages["stays" to null] = FakeCalendarAgentServer.PullPage(listOf(serverStay("other", 200)), next = "s")
+        val outcome = engine.sync() as SyncOutcome.Success
+        assertEquals(1, outcome.stats.pulledApplied)
+        assertEquals(setOf("mine", "other"), db.stayDao().getStays().map { it.id }.toSet())
+        assertFalse(dao.stay("other")!!.dirty)
+        assertEquals("s", state.cursors["stays"])
+        assertEquals(0, dataChangedCalls)
+    }
+
+    @Test
+    fun stays_softDeleteGoesBothWays_andStaleTakesServerCopy() = runBlocking {
+        dao.upsertStay(stay("gone", dirty = false))
+        dao.upsertStay(stay("mineDeleted", dirty = false))
+        dao.upsertStay(stay("old", updatedAt = 100))
+        db.stayDao().softDelete("mineDeleted", 300)
+        fake.onPush = { _, row ->
+            if (row["id"] == "old") mapOf("id" to "old", "status" to "stale", "server_row" to serverStay("old", 500))
+            else mapOf("id" to row["id"], "status" to "applied")
+        }
+        fake.pullPages["stays" to null] = FakeCalendarAgentServer.PullPage(listOf(serverStay("gone", 400, deletedAt = 400)), next = "s")
+        engine.sync()
+        assertEquals(300.0, fake.pushedRows.single { it.second["id"] == "mineDeleted" }.second["deleted_at"])
+        assertEquals(listOf("old" to "Đà Nẵng"), db.stayDao().getStays().map { it.id to it.placeName })
+        assertFalse(dao.stay("old")!!.dirty)
+    }
+
+    /** Sự kiện đã vào Room và con trỏ đã qua nó, nên dù bảng sau lỗi vẫn phải đặt chuông ngay. */
+    @Test
+    fun laterTableFailing_stillReschedulesAlarmsForPulledEvents() = runBlocking {
+        dao.upsertBoard(board())
+        fake.pullPages["events" to null] = FakeCalendarAgentServer.PullPage(listOf(serverEvent("e1", 200)), next = "e")
+        fake.pullHttpCodes["stays"] = 503
+        assertTrue((engine.sync() as SyncOutcome.Failed).retryable)
+        assertNotNull(dao.event("e1"))
+        assertEquals(1, dataChangedCalls)
+    }
+
+    @Test
+    fun stays_editedWhileSending_isStillWaitingToBePushed() = runBlocking {
+        dao.upsertStay(stay("s1", updatedAt = 100))
+        fake.onPush = { _, row ->
+            runBlocking { dao.upsertStay(dao.stay("s1")!!.copy(placeName = "Huế", updatedAt = 400)) }
+            mapOf("id" to row["id"], "status" to "applied")
+        }
+        engine.sync()
+        assertEquals("Huế", dao.stay("s1")!!.placeName)
+        assertTrue(dao.stay("s1")!!.dirty)
+    }
+
+    @Test
+    fun connect_resendsStays() = runBlocking {
+        dao.upsertStay(stay("s1", dirty = false))
+        engine.connect(SyncCredentials(fake.baseUrl(), "new-token"))
+        engine.sync()
+        assertEquals(listOf("stays" to "s1"), fake.pushedRows.map { it.first to it.second["id"] })
     }
 
     private object BoardSample {

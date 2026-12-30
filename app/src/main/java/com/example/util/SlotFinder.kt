@@ -148,12 +148,12 @@ object SlotFinder {
             slot.start < it.plusHours(MOVE_BUFFER_HOURS) && slot.end > it.minusHours(MOVE_BUFFER_HOURS)
         }
 
-        private fun stayAt(slot: MeetingSlot): Stay? = StayCalendar.overlapping(stays, slot.start, slot.end).firstOrNull()
+        private fun staysAt(slot: MeetingSlot): List<Stay> = StayCalendar.overlapping(stays, slot.start, slot.end)
 
         fun canMeetInPerson(slot: MeetingSlot): Boolean {
             if (moveNear(slot) != null) return false
-            val stay = stayAt(slot) ?: return true
-            return request.place.isBlank() || StayCalendar.samePlace(stay.placeName, request.place)
+            // Hai chặng chồng nhau mà khác nơi thì coi như không ở nơi đó (doc 12 mục 3)
+            return request.place.isBlank() || staysAt(slot).all { StayCalendar.samePlace(it.placeName, request.place) }
         }
 
         private fun previous(slot: MeetingSlot): Event? =
@@ -180,7 +180,7 @@ object SlotFinder {
             if (isTight(slot)) score += 20
             if (allDayOn(slot) != null) score += 10
             if (request.isOnline && moveNear(slot) != null) score += 50
-            if (!request.isOnline && stayAt(slot) == null) score += 100
+            if (!request.isOnline && staysAt(slot).isEmpty()) score += 100
             return score
         }
 
@@ -188,11 +188,11 @@ object SlotFinder {
             val reasons = mutableListOf<String>()
             val warnings = mutableListOf<String>()
 
-            val stay = stayAt(slot)
+            val staying = staysAt(slot)
             val move = moveNear(slot)
             when {
                 move != null -> warnings += "Gần lúc bạn đổi nơi ở (${move.format(DATE_TIME)})"
-                stay != null -> reasons += "Lúc này bạn ở ${stay.placeName}"
+                staying.isNotEmpty() -> reasons += "Lúc này bạn ở ${staying.joinToString(" hoặc ") { it.placeName }}"
                 !request.isOnline -> warnings += "Chưa ghi nơi ở lúc này, bạn kiểm tra lại"
             }
 

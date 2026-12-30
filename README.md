@@ -7,7 +7,7 @@ App đang được viết lại thành **thành phần phía thiết bị của 
 ## Tính năng chính
 - Lịch 4 chế độ, lịch âm, ngày lễ, danh mục màu, sự kiện quan trọng (thông báo toàn màn hình).
 - Chuông nhắc theo giờ Việt Nam (cả app chạy theo giờ VN, kể cả khi máy đặt múi giờ khác); tự đặt lại sau khi khởi động lại máy.
-- Thời tiết 7 ngày (Open-Meteo) theo vị trí máy, không cần Google Play Services.
+- Thời tiết 7 ngày, khả năng mưa theo buổi (Open-Meteo.com) theo vị trí máy, không cần Google Play Services.
 - Trợ lý AI: hỏi về lịch, dán danh sách để thêm hàng loạt, đề xuất xoá có thẻ xác nhận; lịch sử nhiều cuộc chat lưu trên máy.
 - Đồng bộ với agent lịch (kéo/đẩy, xoá mềm), kết nối bằng quét QR. Chờ server agent lịch để chạy thật.
 - Widget màn hình chính (3 cỡ).

@@ -4,6 +4,14 @@
 Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase từ 2026-12-27, theo từng bước ở `TASK_STATE.md` của repo `Agent`. Sao lưu Google đã tắt nên tới khi đồng bộ chạy được, không gỡ app trên điện thoại.
 
 ## Current task
+**22. Đồng bộ nơi ở, thời tiết không bịa số** — user giao 2026-12-30 theo `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. Plan: `plans/261230-2240-stays-sync-and-honest-weather/plan.md`.
+- `stays` vào `sync/` (đẩy, kéo, con trỏ, gửi lại khi quét QR), không đụng chuông/widget. Doc mới đã chép sang `docs/agent-chinh/`.
+- Bỏ dự báo bịa ở app và widget; khả năng mưa theo buổi; ghi nguồn và giờ cập nhật; không log toạ độ. Room v10.
+- Review (`plans/reports/code-reviewer-261230-2240-stays-sync-and-honest-weather.md`) tìm ra lỗi có từ trước, đã sửa: kéo xong sự kiện mà bảng sau lỗi thì sự kiện đó không được đặt chuông (`SyncEngine.kt`, nay đặt trong `finally`).
+- Kiểm chứng: 221 test, build và lint qua (2026-12-30); xem ảnh chụp Robolectric khung thời tiết (sáng, tối), xem tuần, dải ngày. Chưa chạy trên máy thật, chưa gọi agent lịch thật.
+- [ ] User test trên máy: ca 14d, 14e ở `docs/testing-acceptance.md`; migration v9→v10 trên dữ liệu thật; đồng bộ với agent lịch thật.
+- Chờ user chọn: có làm dự báo theo nơi ở không (bàn giao mục 3.4; cần biết "Quê" là thành phố nào).
+
 **21. Nơi ở trên lịch và gợi ý lịch họp** — user duyệt 2026-12-30. Plan: `plans/261230-1631-stays-on-calendar/plan.md`.
 - Bước 1 (nơi ở) code xong 2026-12-30: bảng `stays` (Room v9), `data/StayRepository.kt`, `models/Stay.kt`, `viewmodel/StayViewModel.kt`, `ui/components/StayVisuals|StayManagerSheet|StayEditForm.kt`, tô màu trong `CalendarScreen.kt`. Thanh/thẻ sự kiện trên lịch nay có nền đục để màu nơi ở không lẫn vào chữ.
 - Kiểm chứng: 161 test, build và lint qua; ảnh chụp Robolectric giao diện sáng/tối đúng ví dụ Quê/Đà Nẵng; nhập qua form lưu đúng. Review: `plans/reports/code-reviewer-261230-1631-stays-on-calendar.md`, 5 điểm đã sửa.
@@ -11,7 +19,14 @@ Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase t�
 - Bước 1 đã commit (`ce3eae7`).
 - Bước 2 (gợi ý giờ họp) code xong 2026-12-30: AI gửi `find_slots_json` (`viewmodel/SlotRequestParser.kt`), app tính giờ (`util/SlotFinder.kt`), thẻ chọn một giờ (`ui/components/SlotChoiceCard.kt`); ngày không có năm (`util/AiDateParser.kt`). Luật: `docs/user-workflow.md` Luồng 4c.
 - Kiểm chứng bước 2: 199 test, build và lint qua; xem ảnh chụp thẻ. Review: `plans/reports/code-reviewer-261230-2049-meeting-slot-suggestions.md`, đã sửa 3 lỗi nặng, 6 lỗi vừa. Chưa thử với Groq/Gemini thật và trên máy: ca 14c.
-- Sau đó: đồng bộ `stays`. Sửa doc 13, doc 14, SQL và server ở repo `Agent` trước, copy doc về, rồi thêm vào `sync/` (user chốt 2026-12-30).
+- **Để sau, user test (chốt 2026-12-30):** chưa phần nào của task này chạy trên máy thật.
+  - [ ] Cài đè APK lên Redmi (không gỡ app: sao lưu đã tắt, gỡ là mất lịch). Mở app, lịch cũ còn đủ (migration v8→v9).
+  - [ ] Nơi ở: ca 14b. Gợi ý giờ họp với Groq/Gemini thật: ca 14c (`docs/testing-acceptance.md`).
+- Phía agent lịch (2026-12-30): đã gộp đề xuất `stays`, commit; theo ghi chép bên đó server đã deploy, app gửi `stays` được. Bàn giao cho app: `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. Yêu cầu cảnh báo sai nơi đã viết, chờ bên đó làm: `D:\py\git\Agent\docs\change-proposal-place-conflict-warning.md`.
+- **Chưa làm trong app. User đang giao một số việc cho Claude khác (2026-12-30): hỏi user và xem Git trước khi làm, để không làm trùng.**
+  - Cảnh báo khi AI xếp lịch ở nơi khác nơi ở. User chốt: phải báo. Hiện `AiProposalChecker` chỉ báo đụng giờ.
+  - Chỉ gửi nơi ở cho AI khi cần (user chốt). Hiện `AIChatViewModel` gửi ở mọi tin nhắn.
+- Chờ user chốt: việc không ghi giờ có tính là bận cả ngày không (agent lịch: có; app: chỉ nhắc).
 
 **20. Tắt sao lưu Android** — xong 2026-12-27 (user chọn).
 - `allowBackup="false"`. `xml/backup_rules.xml`, `xml/data_extraction_rules.xml` vẫn loại key AI, token và con trỏ đồng bộ, vì Android 12+ có thể vẫn chép dữ liệu khi chuyển máy trực tiếp.

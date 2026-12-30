@@ -26,13 +26,10 @@ import kotlinx.coroutines.launch
 class MyApplication : Application() {
     val database by lazy { AppDatabase.getDatabase(this) }
     val repository by lazy {
-        // Mỗi lần người dùng ghi: hẹn đồng bộ sau vài giây (doc 14 mục 4.4)
-        EventRepository(database.scheduleDao(), onLocalWrite = {
-            SyncScheduler.requestSync(this, SyncScheduler.AFTER_WRITE_DELAY_SECONDS)
-        })
+        EventRepository(database.scheduleDao(), onLocalWrite = ::requestSyncAfterWrite)
     }
     val aiChatHistory by lazy { AiChatHistoryRepository(database) }
-    val stayRepository by lazy { StayRepository(database) }
+    val stayRepository by lazy { StayRepository(database, onLocalWrite = ::requestSyncAfterWrite) }
     val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
     val syncState by lazy { DataStoreSyncStateStore(this) }
     val syncEngine by lazy {
@@ -47,6 +44,9 @@ class MyApplication : Application() {
     val syncConnection by lazy {
         SyncConnection(syncEngine, syncCredentials, syncState, apiFactory = { SyncApi.create(it) })
     }
+
+    /** Mỗi lần người dùng ghi: hẹn đồng bộ sau vài giây (doc 14 mục 4.4). */
+    private fun requestSyncAfterWrite() = SyncScheduler.requestSync(this, SyncScheduler.AFTER_WRITE_DELAY_SECONDS)
 
     override fun onCreate() {
         super.onCreate()

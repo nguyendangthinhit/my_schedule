@@ -91,7 +91,7 @@ Luồng 1 đến 3 giống nhau dù tin đến từ web hay app; kết quả tr�
 
 Hội thoại trên web và trên app tách biệt, không chung ngữ cảnh hay lịch sử chat (D-17; kênh `app`, D-26). Job và log nằm chung SQLite nên bảng job trên web hiện mọi job, kể cả job giao từ app; (D-23, 2026-12-11 và D-25/D-26: yêu cầu duyệt trả lời được ở cả web và app; luật cũ của D-18 đã bị thay). Hành động được làm không cần duyệt vẫn đi qua lớp harness giới hạn phạm vi (D-18).
 
-1. **Lệnh có tiền tố** (`/code`, `/lich`, `/trangthai`...): kênh → xác thực → định tuyến bằng luật, không gọi model → công cụ → kết quả về kênh.
+1. **Lệnh có tiền tố** (`/code`, `/trangthai`...): kênh → xác thực → định tuyến bằng luật, không gọi model → công cụ → kết quả về kênh. Riêng `/lich` đi luồng 2, model lỗi thì mới chạy bằng luật (D-39).
 2. **Tin tự nhiên**: xác thực → model qua 9router chọn công cụ và tham số → nếu là hành động ghi thì xin duyệt → duyệt (nút trên web hoặc app, hoặc `/duyet <mã>` trong chat app) → thực thi → kết quả về kênh.
 3. **Job code**: tạo job (mã riêng, lưu SQLite) → `codex exec` chạy nền trong thư mục cho phép → tóm tắt ngắn về kênh; bản đầy đủ lưu file log, xem được trên web.
 4. **Lịch tự động** (hoãn): Gmail/Slack... → Calendar_Asisstant → agent lịch (kiểm trùng, gắn cảnh báo) → Supabase. Chưa làm ở giai đoạn đầu.
@@ -108,7 +108,7 @@ Hội thoại trên web và trên app tách biệt, không chung ngữ cảnh ha
 | Token OAuth Gmail/Slack... | Phía Calendar_Asisstant | Calendar_Asisstant |
 | Log từng job (đầy đủ) | File trên máy | Agent chính |
 
-Đồng bộ chỉ áp cho `events`, `boards`, `reminders`, `event_completions`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ. Bảng `events` thêm `source` và `external_id`.
+Đồng bộ chỉ áp cho `events`, `boards`, `reminders`, `event_completions`, `stays` (nơi ở, D-41). `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ. Bảng `events` thêm `source` và `external_id`.
 
 ## 6. Ranh giới tin cậy
 

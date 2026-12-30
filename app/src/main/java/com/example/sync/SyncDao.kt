@@ -7,6 +7,7 @@ import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
 import com.example.data.entities.ReminderEntity
+import com.example.data.entities.StayEntity
 import com.example.data.entities.SyncRejectionEntity
 
 /**
@@ -32,6 +33,10 @@ internal interface SyncDao {
         WHERE r.table_name = 'event_completions' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
     suspend fun pendingCompletions(): List<EventCompletionEntity>
 
+    @Query("""SELECT * FROM stays t WHERE t.dirty = 1 AND NOT EXISTS (SELECT 1 FROM sync_rejections r
+        WHERE r.table_name = 'stays' AND r.row_id = t.id AND r.updated_at = t.updated_at)""")
+    suspend fun pendingStays(): List<StayEntity>
+
     // Chỉ bỏ dirty khi người dùng chưa sửa tiếp dòng đó trong lúc đang gửi (doc 14 mục 4.1)
     @Query("UPDATE boards SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
     suspend fun markBoardClean(id: String, sentUpdatedAt: Long)
@@ -45,6 +50,9 @@ internal interface SyncDao {
     @Query("UPDATE event_completions SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
     suspend fun markCompletionClean(id: String, sentUpdatedAt: Long)
 
+    @Query("UPDATE stays SET dirty = 0 WHERE id = :id AND updated_at = :sentUpdatedAt")
+    suspend fun markStayClean(id: String, sentUpdatedAt: Long)
+
     @Query("SELECT * FROM boards WHERE id = :id LIMIT 1")
     suspend fun board(id: String): BoardEntity?
 
@@ -57,10 +65,14 @@ internal interface SyncDao {
     @Query("SELECT * FROM event_completions WHERE id = :id LIMIT 1")
     suspend fun completion(id: String): EventCompletionEntity?
 
+    @Query("SELECT * FROM stays WHERE id = :id LIMIT 1")
+    suspend fun stay(id: String): StayEntity?
+
     @Upsert suspend fun upsertBoard(row: BoardEntity)
     @Upsert suspend fun upsertEvent(row: EventEntity)
     @Upsert suspend fun upsertReminder(row: ReminderEntity)
     @Upsert suspend fun upsertCompletion(row: EventCompletionEntity)
+    @Upsert suspend fun upsertStay(row: StayEntity)
 
     /** Sự kiện có mốc nhắc từ server thì bật chuông (cột cục bộ, không đổi dirty). */
     @Query("UPDATE events SET has_reminder = 1 WHERE id = :eventId AND has_reminder = 0")
@@ -96,11 +108,15 @@ internal interface SyncDao {
     @Query("UPDATE event_completions SET dirty = (event_id NOT IN (:localOnly))")
     suspend fun markCompletionsDirtyExcept(localOnly: List<String>)
 
+    @Query("UPDATE stays SET dirty = 1")
+    suspend fun markStaysDirty()
+
     @Query("SELECT COUNT(*) FROM sync_rejections")
     suspend fun rejectionCount(): Int
 
     /** Số dòng chờ đẩy (dirty), kể cả dòng bị từ chối; hiện trong Cài đặt. */
     @Query("""SELECT (SELECT COUNT(*) FROM boards WHERE dirty = 1) + (SELECT COUNT(*) FROM events WHERE dirty = 1)
-        + (SELECT COUNT(*) FROM reminders WHERE dirty = 1) + (SELECT COUNT(*) FROM event_completions WHERE dirty = 1)""")
+        + (SELECT COUNT(*) FROM reminders WHERE dirty = 1) + (SELECT COUNT(*) FROM event_completions WHERE dirty = 1)
+        + (SELECT COUNT(*) FROM stays WHERE dirty = 1)""")
     suspend fun dirtyCount(): Int
 }

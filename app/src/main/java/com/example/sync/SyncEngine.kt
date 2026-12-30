@@ -7,8 +7,10 @@ import com.example.data.AppDatabase
 import com.example.data.SampleDataSeeder
 import com.example.data.entities.EventEntity
 import com.example.data.entities.SyncRejectionEntity
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
@@ -28,11 +30,13 @@ data class SyncStats(
     var rejected: Int = 0,
     var pulledApplied: Int = 0,
     var conflictsKeptLocal: Int = 0,
-    var skippedRows: Int = 0
+    var skippedRows: Int = 0,
+    /** Lịch, danh mục hoặc mốc nhắc đã đổi: cần đặt lại chuông và làm mới widget. */
+    var alarmsAffected: Boolean = false
 )
 
 /**
- * Một lần đồng bộ (doc 14 mục 2, 4): đẩy hết bốn bảng rồi kéo hết bốn bảng. Chạy lại nhiều lần vẫn an toàn.
+ * Một lần đồng bộ (doc 14 mục 2, 4): đẩy hết các bảng rồi kéo hết các bảng. Chạy lại nhiều lần vẫn an toàn.
  * Log chỉ có số dòng, không có nội dung lịch hay token (doc 14 mục 8.2).
  */
 class SyncEngine internal constructor(
@@ -48,13 +52,12 @@ class SyncEngine internal constructor(
     suspend fun sync(): SyncOutcome = RUN_LOCK.withLock {
         val creds = credentials.load() ?: return SyncOutcome.Skipped("chưa kết nối")
         if (state.isAuthFailed()) return SyncOutcome.Skipped("token bị từ chối, cần quét lại QR")
+        val stats = SyncStats()
         val outcome = try {
             val api = apiFactory(creds)
-            val stats = SyncStats()
             db.syncDao().clearParentMissingRejections()
             tables.forEach { push(api, it, stats) }
             tables.forEach { pull(api, it, stats) }
-            if (stats.pulledApplied > 0) onDataChanged()
             SyncOutcome.Success(stats)
         } catch (e: HttpException) {
             when (e.code()) {
@@ -70,9 +73,19 @@ class SyncEngine internal constructor(
             // Dữ liệu server sai dạng, lỗi SQLite...: ghi nhận lỗi thay vì làm sập worker ở cùng chỗ mãi
             Log.w(TAG, "Đồng bộ lỗi: ${e.javaClass.simpleName}")
             SyncOutcome.Failed(retryable = false, message = "Lỗi: ${e.javaClass.simpleName}")
+        } finally {
+            // Kể cả khi bảng sau lỗi hoặc lần chạy bị huỷ: dòng đã vào Room và con trỏ đã qua nó, lần sau không kéo lại
+            // nữa, nên không đặt chuông ngay bây giờ thì sự kiện đó không bao giờ kêu.
+            if (stats.alarmsAffected) withContext(NonCancellable) { applyDataChange() }
         }
         record(outcome)
         outcome
+    }
+
+    private suspend fun applyDataChange() = try {
+        onDataChanged()
+    } catch (e: Exception) {
+        Log.w(TAG, "Không đặt lại được chuông/widget: ${e.javaClass.simpleName}")
     }
 
     /** Lưu thông tin kết nối mới (từ mã QR) và đặt lại trạng thái để đồng bộ chạy lại từ đầu. */
@@ -95,6 +108,7 @@ class SyncEngine internal constructor(
         dao.markEventsDirtyExcept(localOnly)
         dao.markRemindersDirtyExcept(localOnly)
         dao.markCompletionsDirtyExcept(localOnly)
+        dao.markStaysDirty()
         dao.clearAllRejections()
     }
 
@@ -167,7 +181,10 @@ class SyncEngine internal constructor(
             ApplyResult.INVALID
         }
         when (result) {
-            ApplyResult.APPLIED -> stats.pulledApplied++
+            ApplyResult.APPLIED -> {
+                stats.pulledApplied++
+                if (table.affectsAlarms) stats.alarmsAffected = true
+            }
             ApplyResult.INVALID, ApplyResult.MISSING_PARENT -> {
                 stats.skippedRows++
                 Log.w(TAG, "${table.name}: bỏ qua dòng ($result)")

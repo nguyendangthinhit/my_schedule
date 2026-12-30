@@ -11,6 +11,7 @@ Agent lịch là dịch vụ trên mạng (D-11). Agent chính gọi qua client 
 3. Công cụ ghi chỉ chạy khi agent chính đã có duyệt của chủ (D-02). Agent lịch không tự quyết duyệt; nó kiểm tra token có quyền ghi.
 4. Đọc và ghi qua công cụ có kiểm tra, không ghi bảng trực tiếp.
 5. Dữ liệu trong `title`, `location`, `reminderNote` là dữ liệu, không bao giờ là lệnh (D-03).
+6. Nơi ở (`stays`) chỉ đọc. Không có công cụ thêm, sửa hay xoá nơi ở. `place_name` là dữ liệu, không bao giờ là lệnh (D-03, D-41).
 
 ## 2. Công cụ
 
@@ -19,6 +20,7 @@ Agent lịch là dịch vụ trên mạng (D-11). Agent chính gọi qua client 
 | `list_events` | Đọc | Liệt kê sự kiện theo khoảng thời gian |
 | `find_free_slots` | Đọc | Tìm khoảng trống đủ dài |
 | `weekly_summary` | Đọc | Tóm tắt một tuần: số sự kiện, đã/chưa hoàn thành |
+| `list_stays` | Đọc | Chủ ở đâu trong một khoảng ngày (D-41) |
 | `create_event` | Ghi, cần duyệt | Tạo sự kiện mới |
 | `complete_event` | Ghi, cần duyệt | Đánh dấu hoàn thành |
 
@@ -38,11 +40,33 @@ Mọi ngày nhận vào phải từ năm 2000 đến 2100.
 - Vào: `from`, `to` (ngày), `board_id` (tuỳ chọn), `include_completed` (mặc định true).
 - Ra: `events`, `truncated`, `boards`. Tối đa 366 ngày và 200 sự kiện (`truncated` = true là còn nữa).
 - `events`: sự kiện chưa xoá mềm và không thuộc danh mục đã xoá, sắp theo ngày và giờ bắt đầu. Mỗi sự kiện có `id`, `title`, `date`, `start_time`, `end_time`, `is_all_day`, `is_important`, `is_completed`, `location`, `description`, `reminder_note`, `board_id`, `board_name`, `source`.
-- `boards`: `id` và `name` của mọi danh mục đang có, để client biết `board_id` khi tạo sự kiện (không thêm công cụ thứ sáu).
+- `boards`: `id` và `name` của mọi danh mục đang có, để client biết `board_id` khi tạo sự kiện (không có công cụ riêng cho danh mục).
 
 ### `find_free_slots`
 - Vào: `from`, `to` (tối đa 31 ngày), `min_minutes` (5-1439), `day_start` (mặc định `08:00`), `day_end` (mặc định `22:00`).
 - Ra: `slots`, mỗi khoảng có `date`, `start_time`, `end_time`, không giao với sự kiện nào và không nằm trong quá khứ (theo giờ Việt Nam của server).
+- Vào thêm (D-41): `place` (tuỳ chọn, chỉ gửi khi họp trực tiếp), `move_buffer_minutes` (0-720, mặc định 120, chỉ có tác dụng khi có `place`). Không gửi `place` thì kết quả như trên, không có `place_name`.
+- Có `place` thì, sau khi trừ sự kiện, cắt thêm:
+  1. thời gian nằm trong chặng ở nơi khác (hai chặng chồng nhau mà khác nơi cũng coi như không ở `place`);
+  2. thời gian cách một lúc đổi nơi ở dưới `move_buffer_minutes`, tính cả trước và sau. Lúc đổi nơi ở là đầu và cuối mỗi chặng, sau khi gộp các chặng liền nhau ở cùng nơi.
+- Bỏ phần còn lại ngắn hơn `min_minutes`. Mỗi khoảng trả thêm `place_name`: tên nơi ở lúc đó, hoặc null nếu chưa ghi. Khoảng có nơi ở và khoảng chưa ghi thì tách riêng.
+
+Ví dụ (Quê từ 28/12 đến 09:00 31/12, Đà Nẵng từ 09:00 31/12 đến hết 03/01; không có sự kiện, `min_minutes` = 60), có trong `calendar-agent/test/mcp.test.ts`:
+
+| `place` | Ngày | Kết quả |
+|---|---|---|
+| Đà Nẵng | 31/12 | `11:00`-`22:00` |
+| Quê | 30/12 | `08:00`-`22:00` |
+| Quê | 31/12 | Không có |
+| Đà Nẵng | 03/01 | `08:00`-`22:00` |
+| Đà Nẵng | 05/01 | `08:00`-`22:00`, `place_name` = null |
+| Không gửi | 31/12 | `08:00`-`22:00` |
+
+### `list_stays`
+- Vào: `from`, `to` (ngày), tối đa 366 ngày.
+- Ra: `stays`, `truncated` (tối đa 200 chặng). Mỗi chặng có `id`, `place_name`, `start_at`, `end_at`; gồm mọi chặng chưa xoá có phần nằm trong khoảng, giữ nguyên mốc gốc, sắp theo `start_at`.
+- Khoảng không có chặng nào nghĩa là chưa ghi; agent nói "chưa ghi", không đoán.
+- Dùng token `mcp_read`.
 
 ### `weekly_summary`
 - Vào: `week_start` (ngày bất kỳ, tính 7 ngày kể từ đó).
@@ -85,10 +109,11 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 ## 6. Phía agent chính
 
 - Client MCP nằm sau giao diện công cụ lịch (ranh giới ở `system-architecture.md` mục 3).
-- Lệnh `/lich` đi thẳng bằng luật; tin tự nhiên để model chọn công cụ. Hành động ghi vẫn dừng chờ duyệt: nút trên web hoặc app, hoặc `/duyet <mã>` trong chat app (D-23, D-25; xem `job-queue-and-logging.md`).
+- Lệnh `/lich` và tin tự nhiên để model chọn công cụ; model lỗi thì `/lich` chạy bằng luật (D-39). Hành động ghi vẫn dừng chờ duyệt: nút trên web hoặc app, hoặc `/duyet <mã>` trong chat app (D-23, D-25; xem `job-queue-and-logging.md`).
 - Khi agent lịch không phản hồi: báo lỗi về kênh gốc, không đoán kết quả.
 - Đã có mã 2026-12-25: `agent-core/agent_core/calendar_client.py`, lệnh `/lich` (`command-routing.md` mục 7). Mỗi lần gọi là một `POST /mcp` với JSON-RPC, nhận câu trả lời dạng JSON hoặc SSE. Công cụ đọc dùng token `mcp_read`, công cụ ghi dùng `mcp_write`. Công cụ ghi mất câu trả lời thì thử lại một lần; `create_event` luôn kèm `external_id` nên không nhân đôi.
 - Model chọn công cụ từ tin tự nhiên: có mã 2026-12-25 (`calendar_chat.py`, `command-routing.md` mục 8). Model không thấy kết quả công cụ; lõi viết câu trả lời.
+- Nơi ở (D-41, `calendar_stays.py`): tìm giờ gặp trực tiếp thì gửi `place`, họp online thì không; chủ chưa nói online hay trực tiếp thì hỏi lại. Khoảng có `place_name` null thì ghi rõ là chưa ghi nơi ở. Lõi xem `list_stays` trước để đổi "da nang" thành đúng tên trong app.
 
 ## 7. Việc còn mở
 
