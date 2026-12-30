@@ -6,6 +6,7 @@
 | `data/Migration3To4Test.kt` | Migration Room v3→v4 |
 | `viewmodel/EventSourceAndMergeTest.kt` | Nhãn nguồn sự kiện; sửa sự kiện giữ `source`, `external_id`, địa điểm, ghi chú chuông |
 | `data/Migration7To8Test.kt`, `data/AiChatHistoryRepositoryTest.kt`, `viewmodel/ChatContextWindowTest.kt` | Migration v7→v8; lưu/xoá/sắp xếp cuộc chat AI; chọn tin gửi kèm theo giới hạn ký tự |
+| `data/Migration8To9Test.kt`, `data/StayRepositoryTest.kt`, `models/StayCalendarTest.kt` | Migration v8→v9; lưu/sửa/xoá nơi ở, chặn chồng giờ, cùng nơi cùng màu; cắt chặng theo ngày, câu mô tả |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
 | `data/SoftDeleteAndRepositoryTest.kt` | Xóa mềm, Repository |
@@ -19,7 +20,7 @@
 | `util/BootReceiverTest.kt` | `BootReceiver` (Robolectric): manifest đăng ký đủ 4 action + quyền `RECEIVE_BOOT_COMPLETED`; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room |
 | `viewmodel/ParseAiResponseWarningsTest.kt` | Parse trả lời AI (Robolectric): thiếu/sai tên, ngày, giờ thì có cảnh báo thay vì im lặng; AI trả lời không có lịch thì app không bịa lịch mẫu |
 | `ExampleRobolectricTest`, `ExampleUnitTest`, `GreetingScreenshotTest` | Mẫu của template, không kiểm tra nghiệp vụ |
-`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-27: 145 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
+`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-30: 161 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
 
 ## 2. Tester và user thật
 - Tester (nhà phát triển): chạy test tự động + kịch bản dưới đây trên emulator/điện thoại thật qua adb.
@@ -58,6 +59,8 @@
 **Khác**
 13. **Sự kiện quan trọng** (user test tay đạt 2026-11-21): tạo sự kiện bật "Quan trọng", nhắc sau 1-2 phút. (a) Khóa máy: màn hình bật sáng `ImportantEventActivity`, có âm và rung. (b) Đang dùng máy: banner nổi. (c) Tắt chuông trong Cài đặt: vẫn kêu. (d) Tắt thông báo tổng: không hiện. (e) "Hoàn thành" đánh dấu xong và hủy chuông; "Đã xem" chỉ đóng. (f) Android 14+ chưa cấp quyền toàn màn hình: app mở màn Cài đặt, sau khi cấp thì hoạt động. (g) Sự kiện thường không bị ảnh hưởng.
 14. Chế độ sáng/tối; bật/tắt lịch âm, thời tiết (từ chối quyền vị trí thì app không crash, thời tiết lấy theo vị trí lần trước hoặc Đà Nẵng). Cấp quyền vị trí: thời tiết đúng thành phố đang ở. Đổi múi giờ máy sang nước khác: "hôm nay", giờ hiện tại, widget vẫn theo giờ Việt Nam.
+
+14b. Nơi ở (chưa test trên máy): thêm "Quê" 28/12 đến 09:00 31/12 và "Đà Nẵng" 09:00 31/12 đến hết 3/1 → tháng/tuần/ngày tô đúng màu, ngày 31 chia hai màu; thêm chặng chồng giờ → báo lỗi, không lưu; sửa, xoá chặng; cài đè từ bản v8 giữ đủ lịch và chat; xem cả giao diện sáng và tối.
 
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.

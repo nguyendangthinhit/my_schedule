@@ -50,7 +50,7 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v8)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v9)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
@@ -90,6 +90,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 | `sync_rejections` | `table_name`, `row_id`, `updated_at`, `error` (v7; dòng bị agent lịch từ chối, không gửi lại tới khi sửa) | Không (cục bộ) |
 | `ai_conversations` | `id` (UUID), `title` (câu hỏi đầu, tối đa 60 ký tự), `created_at`, `updated_at` (v8) | Không (cục bộ) |
 | `ai_chat_messages` | `id`, `conversation_id` (FK, xoá theo cuộc chat), `role` (`user`/`model`), `text`, `created_at` (v8; chỉ chữ, không lưu thẻ đề xuất) | Không (cục bộ) |
+| `stays` | `id` (UUID), `place_name`, `start_at`, `end_at` (`yyyy-MM-ddTHH:mm` giờ Việt Nam, `end_at` không tính vào chặng), `color_hex`, `created_at`, `updated_at`, `deleted_at`, `dirty` (v9; nơi ở theo chặng, các chặng không chồng nhau) | Chưa (đã có cột chung; chờ doc và server ở repo `Agent`) |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
 | `weather_forecasts` | `date` (khóa), `tempAvg/Min/Max`, `weatherEmoji`, `conditionDescription`, `updatedAt` | Không |
 
@@ -101,6 +102,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 
 ### 2.3 Migration
 - Khai báo trong `AppDatabase.kt`: `MIGRATION_2_3`, `MIGRATION_3_4` (số → UUID, thêm cột sync), `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id` + unique index). Schema xuất ra `app/schemas/.../6.json` (`exportSchema = true`).
+- AutoMigration 6→7, 7→8, 8→9 (v9 thêm bảng `stays`).
 - Đã bỏ `fallbackToDestructiveMigration` (2026-11-21): thiếu/lỗi migration thì app báo lỗi, không xóa dữ liệu. Mọi đổi schema sau này bắt buộc có migration và test.
 - Migration test: có (`app/src/test/java/com/example/data/Migration3To4Test.kt`, `SoftDeleteAndRepositoryTest.kt`).
 

@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -34,15 +35,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.MyApplication
 import com.example.models.Event
 import com.example.models.EventCategory
+import com.example.models.Stay
+import com.example.models.StayCalendar
+import com.example.models.StaySegment
 import com.example.network.ApiSyncResult
+import com.example.ui.components.StayDayLabel
+import com.example.ui.components.StayLegendBar
+import com.example.ui.components.StayManagerSheet
+import com.example.ui.components.stayDayTint
+import com.example.ui.components.stayTimelineTint
+import com.example.ui.components.STAY_TINT_ALPHA
 import com.example.ui.theme.PrimaryPurple
 import com.example.ui.theme.getThemedBgColor
 import com.example.ui.theme.getThemedBorderColor
 import com.example.util.DateUtils
 import com.example.util.LunarCalendarHelper
 import com.example.viewmodel.ScheduleViewModel
+import com.example.viewmodel.StayViewModel
+import com.example.viewmodel.StayViewModelFactory
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -58,9 +72,14 @@ enum class CalendarViewMode(val title: String) {
 fun CalendarScreen(
     viewModel: ScheduleViewModel,
     onNavigateToAddEvent: () -> Unit,
-    onNavigateToEditEvent: (String) -> Unit = {}
+    onNavigateToEditEvent: (String) -> Unit = {},
+    stayViewModel: StayViewModel = viewModel(
+        factory = StayViewModelFactory((LocalContext.current.applicationContext as MyApplication).stayRepository)
+    )
 ) {
     val context = LocalContext.current
+    val stays by stayViewModel.stays.collectAsState()
+    var showStayManager by remember { mutableStateOf(false) }
     val allEvents by viewModel.events.collectAsState()
     val showLunarCalendar by viewModel.showLunarCalendar.collectAsState()
     val showWeather by viewModel.showWeather.collectAsState()
@@ -114,6 +133,13 @@ fun CalendarScreen(
                 onToday = { activeDate = LocalDate.now() }
             )
 
+            val (firstVisible, lastVisible) = visibleDates(currentViewMode, activeDate)
+            StayLegendBar(
+                visibleStays = StayCalendar.between(stays, firstVisible, lastVisible),
+                onClick = { showStayManager = true },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+
             // View Content depending on chosen mode
             when (currentViewMode) {
                 CalendarViewMode.DAY -> {
@@ -122,6 +148,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        stays = stays,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
                         onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
@@ -133,6 +160,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        stays = stays,
                         onSelectDate = { activeDate = it },
                         onEventClick = { selectedEventToDelete = it; showDeleteDialog = true },
                         onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
@@ -144,6 +172,7 @@ fun CalendarScreen(
                         events = allEvents,
                         showLunarCalendar = showLunarCalendar,
                         weatherMap = effectiveWeatherMap,
+                        stays = stays,
                         onSelectDate = { selectedDate ->
                             if (activeDate == selectedDate) {
                                 dialogSelectedDate = selectedDate
@@ -187,6 +216,15 @@ fun CalendarScreen(
             elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = "Thêm sự kiện", modifier = Modifier.size(28.dp))
+        }
+
+        if (showStayManager) {
+            StayManagerSheet(
+                stays = stays,
+                activeDate = activeDate,
+                viewModel = stayViewModel,
+                onDismiss = { showStayManager = false }
+            )
         }
 
         // Delete Confirmation Dialog
@@ -396,6 +434,7 @@ fun CalendarScreen(
                 events = allEvents.filter { it.date == dialogSelectedDate },
                 showLunarCalendar = showLunarCalendar,
                 weather = effectiveWeatherMap[dialogSelectedDate],
+                staySegments = StayCalendar.segmentsOn(stays, dialogSelectedDate),
                 onDismiss = { showDayDetailsDialog = false },
                 onAddNewEvent = {
                     viewModel.setSelectedDate(dialogSelectedDate)
@@ -417,6 +456,21 @@ fun CalendarScreen(
                 onToggleCompletion = { viewModel.toggleEventCompletion(it, context) }
             )
         }
+    }
+}
+
+/** Ngày đầu và ngày cuối đang hiện trên màn lịch. */
+private fun visibleDates(mode: CalendarViewMode, date: LocalDate): Pair<LocalDate, LocalDate> = when (mode) {
+    CalendarViewMode.DAY -> date to date
+    CalendarViewMode.WEEK -> {
+        val monday = date.minusDays((date.dayOfWeek.value - 1).toLong())
+        monday to monday.plusDays(6)
+    }
+    CalendarViewMode.MONTH -> {
+        // Lưới tháng luôn có 42 ô, gồm cả ngày của tháng trước và tháng sau
+        val first = date.withDayOfMonth(1)
+        val monday = first.minusDays((first.dayOfWeek.value - 1).toLong())
+        monday to monday.plusDays(41)
     }
 }
 
@@ -773,6 +827,7 @@ fun DayScheduleContent(
     events: List<Event>,
     showLunarCalendar: Boolean = true,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onEventClick: (Event) -> Unit,
     onToggleCompletion: (Event) -> Unit
 ) {
@@ -781,6 +836,7 @@ fun DayScheduleContent(
     val currentHour = LocalDateTime.now().hour
     val lunarDate = remember(activeDate) { LunarCalendarHelper.convertSolarToLunar(activeDate) }
     val weather = weatherMap[activeDate]
+    val staySegments = remember(stays, activeDate) { StayCalendar.segmentsOn(stays, activeDate) }
 
     val dayHourHeight = 64.dp
     val totalTimelineHours = 19 // 5h to 24h (5, 6, ..., 23, 24)
@@ -861,6 +917,8 @@ fun DayScheduleContent(
                             }
                         }
                     }
+
+                    StayDayLabel(staySegments, Modifier.padding(top = 4.dp))
 
                     // Hàng 2: Thời tiết ⛅ 31°/26°C
                     if (weather != null) {
@@ -1054,6 +1112,7 @@ fun DayScheduleContent(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .stayTimelineTint(staySegments, STAY_TINT_ALPHA, dayHourHeight, startHour = 5, endHour = 24)
                     ) {
                         val availableWidth = maxWidth
 
@@ -1146,6 +1205,7 @@ fun DayScheduleView(
     events: List<Event>,
     showLunarCalendar: Boolean = true,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit,
     onToggleCompletion: (Event) -> Unit
@@ -1187,6 +1247,7 @@ fun DayScheduleView(
             events = dayEvents,
             showLunarCalendar = showLunarCalendar,
             weatherMap = weatherMap,
+            stays = stays,
             onEventClick = onEventClick,
             onToggleCompletion = onToggleCompletion
         )
@@ -1214,7 +1275,7 @@ fun DayTimelineEventCard(
             .clip(RoundedCornerShape(8.dp))
             .clickable { onClick() },
         shape = RoundedCornerShape(8.dp),
-        color = event.category.getThemedBgColor()
+        color = event.category.getThemedBgColor().compositeOver(MaterialTheme.colorScheme.surface)
     ) {
         Row(
             modifier = Modifier
@@ -1456,6 +1517,7 @@ fun WeekCalendarGridCard(
     events: List<Event>,
     showLunarCalendar: Boolean,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit
 ) {
@@ -1466,6 +1528,7 @@ fun WeekCalendarGridCard(
     val weekHourHeight = 48.dp
     val totalHours = 19 // 5h to 24h
     val totalGridHeight = weekHourHeight * totalHours
+    val segmentsByDate = remember(stays, weekDays) { weekDays.associateWith { StayCalendar.segmentsOn(stays, it) } }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -1522,6 +1585,7 @@ fun WeekCalendarGridCard(
                             .clip(RoundedCornerShape(8.dp))
                             .then(borderModifier)
                             .clickable { onSelectDate(date) }
+                            .stayDayTint(segmentsByDate[date].orEmpty(), STAY_TINT_ALPHA)
                             .background(
                                 if (isSelected) MaterialTheme.colorScheme.primary
                                 else if (isDateToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -1630,6 +1694,7 @@ fun WeekCalendarGridCard(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
+                                    .stayTimelineTint(segmentsByDate[date].orEmpty(), STAY_TINT_ALPHA, weekHourHeight, startHour = 5, endHour = 24)
                                     .background(
                                         if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
                                         else if (isDateToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.04f)
@@ -1679,7 +1744,7 @@ fun WeekCalendarGridCard(
                                             .padding(1.dp)
                                             .clip(RoundedCornerShape(4.dp))
                                             .clickable { onEventClick(pos.event) },
-                                        color = pos.event.category.getThemedBgColor(),
+                                        color = pos.event.category.getThemedBgColor().compositeOver(MaterialTheme.colorScheme.surface),
                                         shape = RoundedCornerShape(4.dp)
                                     ) {
                                         Column(
@@ -1737,6 +1802,7 @@ fun WeekScheduleView(
     events: List<Event>,
     showLunarCalendar: Boolean = true,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onEventClick: (Event) -> Unit,
     onToggleCompletion: (Event) -> Unit
@@ -1800,6 +1866,7 @@ fun WeekScheduleView(
                     events = events,
                     showLunarCalendar = showLunarCalendar,
                     weatherMap = weatherMap,
+                    stays = stays,
                     onSelectDate = onSelectDate,
                     onEventClick = onEventClick
                 )
@@ -1872,6 +1939,8 @@ fun WeekScheduleView(
                                 }
                             }
                         }
+
+                        StayDayLabel(StayCalendar.segmentsOn(stays, activeDate), Modifier.padding(top = 4.dp))
 
                         // Hàng 2: ⛅  31°/26°C
                         if (selectedWeather != null) {
@@ -2031,7 +2100,8 @@ fun MonthEventBar(
             .fillMaxWidth()
             .height(11.dp),
         shape = RoundedCornerShape(2.5.dp),
-        color = if (isCurrentMonth) item.bgColor else item.bgColor.copy(alpha = 0.35f),
+        // Nền đục để màu nơi ở phía sau không lẫn vào chữ
+        color = (if (isCurrentMonth) item.bgColor else item.bgColor.copy(alpha = 0.35f)).compositeOver(MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(
             0.5.dp,
             if (isCurrentMonth) item.borderColor else item.borderColor.copy(alpha = 0.3f)
@@ -2066,6 +2136,7 @@ fun MonthCalendarGridCard(
     events: List<Event>,
     showLunarCalendar: Boolean,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onDateDoubleClick: (LocalDate) -> Unit = {}
 ) {
@@ -2131,6 +2202,8 @@ fun MonthCalendarGridCard(
                         val lunar = remember(cellDate) { LunarCalendarHelper.convertSolarToLunar(cellDate) }
                         val hasHoliday = (showLunarCalendar && lunar.holidayName != null) || cellEvents.any { it.category.id == EventCategory.HOLIDAY.id }
                         val cellWeather = weatherMap[cellDate]
+                        val staySegments = remember(stays, cellDate) { StayCalendar.segmentsOn(stays, cellDate) }
+                        val dayFullyTinted = staySegments.sumOf { (it.endHour - it.startHour).toDouble() } >= 24.0
 
                         val themedHolidayBg = Color(0xFFEF4444).copy(alpha = 0.15f)
                         val themedHolidayBorder = Color(0xFFEF4444).copy(alpha = 0.4f)
@@ -2177,15 +2250,18 @@ fun MonthCalendarGridCard(
                                         onDateDoubleClick(cellDate)
                                     }
                                 )
+                                .stayDayTint(staySegments, if (isCurrentMonth) STAY_TINT_ALPHA else STAY_TINT_ALPHA * 0.4f)
                                 .background(
-                                    if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                    // Trọn ngày có màu nơi ở thì giữ nguyên màu đó; ngày chọn, hôm nay, ngày lễ vẫn thấy qua viền và chữ
+                                    if (dayFullyTinted) Color.Transparent
+                                    else if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                                     else if (isCellToday) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                     else if (hasHoliday && isCurrentMonth) Color(0xFFEF4444).copy(alpha = 0.08f)
                                     else Color.Transparent
                                 )
                                 .border(
                                     width = if (isSelected) 1.5.dp else if (isCellToday) 1.dp else 0.5.dp,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else if (isCellToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else if (hasHoliday && isCurrentMonth) Color(0xFFEF4444).copy(alpha = 0.4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else if (isCellToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else if (hasHoliday && isCurrentMonth) Color(0xFFEF4444).copy(alpha = if (dayFullyTinted) 0.9f else 0.4f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
                                     shape = RoundedCornerShape(6.dp)
                                 )
                                 .padding(horizontal = 2.dp, vertical = 2.dp)
@@ -2282,6 +2358,7 @@ fun MonthScheduleView(
     events: List<Event>,
     showLunarCalendar: Boolean = true,
     weatherMap: Map<LocalDate, com.example.data.entities.WeatherForecastEntity> = emptyMap(),
+    stays: List<Stay> = emptyList(),
     onSelectDate: (LocalDate) -> Unit,
     onDateDoubleClick: (LocalDate) -> Unit = {},
     onPreviousMonth: () -> Unit = {},
@@ -2346,6 +2423,7 @@ fun MonthScheduleView(
                     events = events,
                     showLunarCalendar = showLunarCalendar,
                     weatherMap = weatherMap,
+                    stays = stays,
                     onSelectDate = onSelectDate,
                     onDateDoubleClick = onDateDoubleClick
                 )
@@ -2418,6 +2496,8 @@ fun MonthScheduleView(
                                 }
                             }
                         }
+
+                        StayDayLabel(StayCalendar.segmentsOn(stays, activeDate), Modifier.padding(top = 4.dp))
 
                         // Hàng 2: ⛅  31°/26°C
                         if (selectedWeather != null) {
@@ -2568,6 +2648,7 @@ fun DayEventsPopupDialog(
     events: List<Event>,
     showLunarCalendar: Boolean,
     weather: com.example.data.entities.WeatherForecastEntity? = null,
+    staySegments: List<StaySegment> = emptyList(),
     onDismiss: () -> Unit,
     onAddNewEvent: () -> Unit,
     onEditEvent: (String) -> Unit,
@@ -2653,6 +2734,8 @@ fun DayEventsPopupDialog(
                         }
                     }
                 }
+
+                StayDayLabel(staySegments, Modifier.padding(top = 8.dp))
 
                 // Thông tin thời tiết của ngày được chọn
                 if (weather != null) {

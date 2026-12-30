@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.example.data.AiChatHistoryRepository
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
+import com.example.data.StayRepository
 import com.example.sync.DataStoreSyncStateStore
 import com.example.sync.KeystoreSyncCredentialsStore
 import com.example.sync.SyncApi
@@ -31,6 +32,7 @@ class MyApplication : Application() {
         })
     }
     val aiChatHistory by lazy { AiChatHistoryRepository(database) }
+    val stayRepository by lazy { StayRepository(database) }
     val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
     val syncState by lazy { DataStoreSyncStateStore(this) }
     val syncEngine by lazy {

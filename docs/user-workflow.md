@@ -23,6 +23,13 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 - Bắt đầu: tab "Lịch trình" → chọn chế độ.
 - Kết quả: hiển thị sự kiện, lịch âm, ngày lễ, thời tiết nếu bật. Chỉ đọc.
 
+## Luồng 3b. Nơi ở trên lịch
+- Bắt đầu: tab "Lịch trình", bấm dòng có biểu tượng ghim dưới thanh chọn ngày.
+- Bước: nhập nơi (hoặc bấm nơi đã có), từ ngày/giờ, đến ngày/giờ, màu. Không chọn giờ thì tính từ đầu ngày / đến hết ngày. Cùng nơi thì cùng màu.
+- Kết quả: lịch tháng tô nền ô ngày (trái là 0 giờ, phải là 24 giờ), lịch tuần và ngày tô theo trục giờ; phần thông tin ngày ghi ví dụ "Quê đến 09:00 → Đà Nẵng từ 09:00".
+- Lỗi/ngoại lệ: hai chặng chồng giờ thì không lưu, báo tên chặng bị trùng. Xoá chặng không đụng tới sự kiện.
+- Chỉ lưu trên máy, chưa đồng bộ. AI chưa đọc nơi ở (bước 2, `plans/261230-1631-stays-on-calendar/plan.md`).
+
 ## Luồng 4. AI lên lịch hàng loạt (dán danh sách)
 - Bắt đầu: tab "Trợ lý AI", dán danh sách buổi học/việc.
 - Bước: app gửi AI → AI trả khối `schedule_json` → app hiển thị thẻ chọn từng buổi → người dùng tích chọn → bấm "AI thêm vào lịch trình". Mỗi thẻ có thể kèm cảnh báo vàng (⚠): AI thiếu/sai ngày-giờ-tên phải đoán, đụng giờ lịch có sẵn, trùng hệt lịch có sẵn hoặc trùng trong cùng lô (hai loại trùng bị bỏ tick sẵn). Khi AI lỗi, nếu câu có từ như "lịch"/"việc" thì chỉ hiện lịch mẫu do app tạo (có nhãn, không tick sẵn); khi AI đã trả lời thì app không tự bịa lịch mẫu.
@@ -66,6 +73,7 @@ Widget 2x2, 4x2, 2x1: bấm (+) mở thêm sự kiện; bấm nền mở tab Vi�
 | Luồng | Code chính |
 |---|---|
 | 1, 2 | `ui/screens`, `EventViewModel`, `ScheduleViewModel`, `EventRepository` |
+| 3b | `StayViewModel`, `StayRepository`, `models/Stay.kt`, `ui/components/Stay*.kt` |
 | 4, 5, 6 | `AIChatViewModel`, `AIScheduleContextHelper`, `AiConfigHelper`, `Gemini/GroqApiService` |
 | 7 | `NotificationHelper`, `NotificationReceiver` |
 | 9 | `widget/*` |

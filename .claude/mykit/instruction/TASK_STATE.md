@@ -4,6 +4,13 @@
 Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase từ 2026-12-27, theo từng bước ở `TASK_STATE.md` của repo `Agent`. Sao lưu Google đã tắt nên tới khi đồng bộ chạy được, không gỡ app trên điện thoại.
 
 ## Current task
+**21. Nơi ở trên lịch và gợi ý lịch họp** — user duyệt 2026-12-30. Plan: `plans/261230-1631-stays-on-calendar/plan.md`.
+- Bước 1 (nơi ở) code xong 2026-12-30: bảng `stays` (Room v9), `data/StayRepository.kt`, `models/Stay.kt`, `viewmodel/StayViewModel.kt`, `ui/components/StayVisuals|StayManagerSheet|StayEditForm.kt`, tô màu trong `CalendarScreen.kt`. Thanh/thẻ sự kiện trên lịch nay có nền đục để màu nơi ở không lẫn vào chữ.
+- Kiểm chứng: 161 test, build và lint qua; ảnh chụp Robolectric giao diện sáng/tối đúng ví dụ Quê/Đà Nẵng; nhập qua form lưu đúng. Review: `plans/reports/code-reviewer-261230-1631-stays-on-calendar.md`, 5 điểm đã sửa.
+- Chưa kiểm chứng: cài lên máy (migration v8→v9 trên dữ liệu thật, bảng chọn ngày/giờ), ca 14b ở `docs/testing-acceptance.md`.
+- Bước 2 (AI hỏi thêm, gợi ý khoảng 3 lựa chọn, tránh sai nơi ở; sửa lỗi năm của "3/1") chưa làm.
+- Sau đó: đồng bộ `stays`. Sửa doc 13, doc 14, SQL và server ở repo `Agent` trước, copy doc về, rồi thêm vào `sync/` (user chốt 2026-12-30).
+
 **20. Tắt sao lưu Android** — xong 2026-12-27 (user chọn).
 - `allowBackup="false"`. `xml/backup_rules.xml`, `xml/data_extraction_rules.xml` vẫn loại key AI, token và con trỏ đồng bộ, vì Android 12+ có thể vẫn chép dữ liệu khi chuyển máy trực tiếp.
 - Kiểm chứng: `util/BackupRulesTest.kt` 3 test (tên file lấy từ code); 145 test và lint qua. Bản đã tắt sao lưu chưa cài lên máy. Trước khi tắt, trên Samsung: chạy sao lưu kiểu đám mây vào kho thử trên máy (LocalTransport), danh sách file không có key AI, có đủ DB lịch. Chưa kiểm: khôi phục thật, chuyển máy, file token (máy chưa kết nối đồng bộ nên chưa có file), Redmi.

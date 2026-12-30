@@ -114,3 +114,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** user làm Supabase ngay trong ngày, bản ngoài điện thoại của lịch sẽ là agent lịch.
 - **Quyết định (user chọn):** `allowBackup="false"`. Giữ danh sách loại key, token, con trỏ đồng bộ vì Android 12+ có thể vẫn chép dữ liệu khi chuyển máy trực tiếp.
 - **Hệ quả:** trước khi nối đồng bộ, gỡ app hoặc mất máy là mất lịch. Lịch sử chat AI, thống kê, cài đặt không có bản dự phòng.
+
+## 2026-12-30 — Nơi ở là bảng riêng, chỉ lưu trên máy trước
+- **Bối cảnh:** user di chuyển giữa nhiều nơi, muốn lịch hiện nơi ở và AI không xếp họp sai nơi. Ý ban đầu là thêm một trường dữ liệu.
+- **Quyết định (user đồng ý):** bảng `stays` theo chặng (nơi, từ, đến, màu) thay vì cột ở `events`, vì ngày trống lịch vẫn cần nơi ở và một ngày có thể có hai nơi. Hai chặng không chồng giờ. Lưu trên máy trước, có sẵn cột chung và xoá mềm; đồng bộ sau khi sửa doc và server ở repo `Agent`.
+- **Hệ quả:** tới khi đồng bộ xong, agent chính không biết nơi ở, và gỡ app là mất dữ liệu nơi ở.

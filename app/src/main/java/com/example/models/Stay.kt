@@ -1,0 +1,87 @@
+package com.example.models
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+
+/** Một chặng ở một nơi. [end] không tính vào chặng: "hết 3/1" là 00:00 ngày 4/1. */
+data class Stay(
+    val id: String,
+    val placeName: String,
+    val start: LocalDateTime,
+    val end: LocalDateTime,
+    val colorHex: String
+)
+
+/** Phần của một chặng nằm trong một ngày. [startHour], [endHour] từ 0 đến 24, có phần lẻ. */
+data class StaySegment(val stay: Stay, val startHour: Float, val endHour: Float) {
+    val coversWholeDay: Boolean get() = startHour <= 0f && endHour >= 24f
+}
+
+/** Màu chọn được cho nơi ở. Không có đỏ (ngày lễ) và tím (ngày đang chọn). */
+val STAY_COLORS = listOf(
+    "#22C55E", "#0EA5E9", "#F59E0B", "#EC4899", "#14B8A6", "#F97316", "#84CC16", "#A16207"
+)
+
+/** Tính toán trên các chặng nơi ở, không phụ thuộc giao diện và DB. */
+object StayCalendar {
+    private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
+    private val DATE_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
+    private val TIME = DateTimeFormatter.ofPattern("HH:mm")
+
+    fun overlapping(stays: List<Stay>, start: LocalDateTime, end: LocalDateTime): List<Stay> =
+        stays.filter { it.start < end && it.end > start }.sortedBy { it.start }
+
+    fun between(stays: List<Stay>, first: LocalDate, last: LocalDate): List<Stay> =
+        overlapping(stays, first.atStartOfDay(), last.plusDays(1).atStartOfDay())
+
+    fun segmentsOn(stays: List<Stay>, date: LocalDate): List<StaySegment> {
+        val dayStart = date.atStartOfDay()
+        val dayEnd = dayStart.plusDays(1)
+        return overlapping(stays, dayStart, dayEnd).map {
+            StaySegment(
+                stay = it,
+                startHour = if (it.start <= dayStart) 0f else it.start.toLocalTime().toHours(),
+                endHour = if (it.end >= dayEnd) 24f else it.end.toLocalTime().toHours()
+            )
+        }
+    }
+
+    /** Ví dụ "Quê đến 09:00 → Đà Nẵng từ 09:00"; ở trọn ngày thì chỉ có tên nơi. */
+    fun describeDay(segments: List<StaySegment>): String = segments.joinToString(" → ") { s ->
+        val from = s.stay.start.format(TIME)
+        val to = s.stay.end.format(TIME)
+        when {
+            s.coversWholeDay -> s.stay.placeName
+            s.startHour <= 0f -> "${s.stay.placeName} đến $to"
+            s.endHour >= 24f -> "${s.stay.placeName} từ $from"
+            else -> "${s.stay.placeName} $from-$to"
+        }
+    }
+
+    /** Ví dụ "28/12/2026 → 09:00 31/12/2026" hoặc "09:00 31/12/2026 → hết 03/01/2027". */
+    fun describeRange(stay: Stay): String {
+        val from = if (stay.start.toLocalTime() == LocalTime.MIDNIGHT) stay.start.format(DATE) else stay.start.format(DATE_TIME)
+        val to = if (stay.end.toLocalTime() == LocalTime.MIDNIGHT) "hết ${stay.end.minusDays(1).format(DATE)}" else stay.end.format(DATE_TIME)
+        return "$from → $to"
+    }
+
+    fun samePlace(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
+
+    /** Nơi đã có thì giữ màu của nó, nơi mới thì lấy màu chưa dùng. */
+    fun colorFor(placeName: String, stays: List<Stay>): String =
+        stays.firstOrNull { samePlace(it.placeName, placeName) }?.colorHex
+            ?: STAY_COLORS.firstOrNull { c -> stays.none { it.colorHex.equals(c, ignoreCase = true) } }
+            ?: STAY_COLORS.first()
+
+    /** Màu gợi ý khi đang gõ tên nơi trong form; [editing] là chặng đang sửa (nếu có). */
+    fun suggestedColor(placeName: String, editing: Stay?, stays: List<Stay>): String {
+        val others = stays.filter { it.id != editing?.id }
+        val keepsOwnColor = editing != null &&
+            others.none { samePlace(it.placeName, placeName) || it.colorHex.equals(editing.colorHex, ignoreCase = true) }
+        return if (keepsOwnColor) editing!!.colorHex else colorFor(placeName, others)
+    }
+
+    private fun LocalTime.toHours(): Float = toSecondOfDay() / 3600f
+}

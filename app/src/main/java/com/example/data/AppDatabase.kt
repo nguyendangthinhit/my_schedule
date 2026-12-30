@@ -10,6 +10,7 @@ import androidx.room.migration.AutoMigrationSpec
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.dao.AiChatDao
 import com.example.data.dao.ScheduleDao
+import com.example.data.dao.StayDao
 import com.example.data.entities.*
 import com.example.sync.SyncDao
 
@@ -23,19 +24,22 @@ import com.example.sync.SyncDao
         WeatherForecastEntity::class,
         SyncRejectionEntity::class,
         AiConversationEntity::class,
-        AiChatMessageEntity::class
+        AiChatMessageEntity::class,
+        StayEntity::class
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 6, to = 7, spec = AppDatabase.Migration6To7Spec::class),
-        AutoMigration(from = 7, to = 8) // v8: thêm bảng lịch sử chat AI (chỉ cục bộ)
+        AutoMigration(from = 7, to = 8), // v8: thêm bảng lịch sử chat AI (chỉ cục bộ)
+        AutoMigration(from = 8, to = 9) // v9: thêm bảng nơi ở `stays` (hiện chỉ cục bộ)
     ]
 )
 abstract class AppDatabase : RoomDatabase() {
     internal abstract fun scheduleDao(): ScheduleDao
     internal abstract fun syncDao(): SyncDao
     internal abstract fun aiChatDao(): AiChatDao
+    internal abstract fun stayDao(): StayDao
 
     /**
      * v7: tên cột theo đích đồng bộ (doc 13 mục 3.6): `events.start_date` -> `date`, cột `boards` sang snake_case;
