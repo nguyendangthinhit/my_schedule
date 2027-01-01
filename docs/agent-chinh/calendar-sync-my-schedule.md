@@ -88,27 +88,27 @@ Lỗi từng dòng (`rejected`) nằm trong kết quả 200, xem mục 4.
    - Chưa có ở Room: chèn, `dirty = false`.
    - Có, `dirty = false`: ghi đè.
    - Có, `dirty = true`: so `updated_at`; bản mới hơn thắng. Bản Room thắng thì giữ, lần push sau đẩy lên. Ghi log xung đột.
-3. Khi ghi đè, giữ nguyên cột chỉ có ở app: `dirty`, `is_triggered`, `notification_id`, và các cột đã hoãn khỏi đích (doc 13 mục 3.6). Không được xoá trạng thái chuông vì một lần pull. Dòng `events` mới (chưa có ở Room) mà chưa hoàn thành thì đặt `has_reminder = true` (doc 13 mục 3.1).
+3. Khi ghi đè, giữ nguyên cột chỉ có ở app: `dirty`, `is_triggered`, `notification_id`, và các cột đã hoãn khỏi đích (doc 13 mục 3.6). Không được xoá trạng thái chuông vì một lần pull. Dòng `events` mới không tự bật chuông; chuông bật khi có dòng `reminders` chưa xoá hoặc `is_important` = true, và tắt khi mốc nhắc cuối cùng bị xoá mềm mà sự kiện không quan trọng (doc 13 mục 3.1, D-44).
 4. Dòng của chính app vừa push sẽ quay về ở lần pull (đã có `server_updated_at` mới). Cùng `updated_at` thì bỏ qua, không đụng Room.
 5. `stays`: ghi thẳng dòng kéo về, không chạy bước kiểm tra chồng giờ của màn nhập. Hai chặng chồng nhau thì vẫn hiện cả hai để chủ sửa.
 
 ### 4.3 Sau khi pull có thay đổi
 
-- Sự kiện mới hoặc đổi giờ/nhắc: đặt lại AlarmManager. Sự kiện hoặc nhắc nhở bị xoá mềm: huỷ chuông.
+- Sự kiện mới hoặc đổi giờ/nhắc: đặt lại AlarmManager. Mốc nhắc đã lỡ mà sự kiện chưa bắt đầu thì báo ngay một lần. Sự kiện hoặc nhắc nhở bị xoá mềm: huỷ chuông.
 - Làm mới 3 widget (2x2, 4x2, 2x1).
 - `stays` đổi: chỉ vẽ lại lịch, không đụng chuông và widget.
 - Khởi động lại máy hoặc cập nhật app: luồng đặt lại chuông đọc Room (đã có dữ liệu đồng bộ).
 
 ### 4.4 Khi nào chạy
 
-1. WorkManager định kỳ 15 phút, ràng buộc có mạng.
-2. Sau khi người dùng ghi, debounce vài giây.
-3. Khi mở app hoặc app quay lại foreground.
+1. WorkManager định kỳ 15 phút, ràng buộc có mạng. App đóng và máy nằm yên thì Android dồn việc này lại, nên có thêm báo thức 15 phút một lần đánh thức app để kéo lịch và đặt chuông (2027-01-01).
+2. Sau khi người dùng ghi, chờ 2 giây.
+3. Khi mở app hoặc app quay lại foreground; app đang mở thì 15 giây một lần (2027-01-01), khoảng 20 yêu cầu mỗi phút mỗi máy, dưới giới hạn 120.
 4. Nút "Đồng bộ ngay" trong Cài đặt, kèm lần đồng bộ cuối, trạng thái (đang chạy / lỗi / ổn), số dòng chờ đẩy, số dòng lỗi.
 
 Chỉ một lần đồng bộ chạy tại một thời điểm (WorkManager unique work).
 
-Hệ quả: sự kiện agent tạo qua MCP chậm tối đa khoảng 15 phút mới tới điện thoại (hoặc ngay khi mở app). Sự kiện tạo gấp sát giờ có thể không kịp kêu chuông. Chấp nhận ở giai đoạn đầu; đẩy tức thì (Realtime, FCM) để sau.
+Hệ quả: sự kiện agent tạo qua MCP chậm khoảng 15 phút mới tới điện thoại khi app đóng, khoảng 15 giây khi app mở. Về sau mốc nhắc thì chuông báo ngay lúc về; về sau giờ bắt đầu thì không kêu. User chấp nhận độ trễ này (2027-01-01); đẩy tức thì (Realtime, FCM) để sau.
 
 ### 4.5 Chưa có token
 
@@ -179,7 +179,7 @@ File đó viết trước D-08 (07/11), cho app nối thẳng Supabase. So với
 
 1. Nâng cấp app trên dữ liệu cũ: không mất dữ liệu, khoá ngoại đúng, migration test qua.
 2. Thêm sự kiện lúc offline, bật mạng: lên server.
-3. Agent chính tạo sự kiện qua MCP: app nhận ở lần đồng bộ sau và chuông kêu đúng giờ.
+3. Agent chính tạo sự kiện qua MCP: app nhận ở lần đồng bộ sau. Có mốc nhắc thì chuông kêu đúng giờ; không có mốc nhắc và không quan trọng thì không kêu. Tắt chuông đó trong app rồi đồng bộ thì không tự bật lại.
 4. Xoá sự kiện ở app: server có `deleted_at`, chuông bị huỷ, thiết bị thứ hai cũng ẩn.
 5. Sửa cùng sự kiện ở hai nơi: bản `updated_at` mới hơn thắng, có log xung đột.
 6. Đồng bộ hai lần liên tiếp: lần hai không đổi dòng nào trong Room.

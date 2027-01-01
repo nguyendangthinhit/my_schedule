@@ -73,12 +73,12 @@ Ví dụ (Quê từ 28/12 đến 09:00 31/12, Đà Nẵng từ 09:00 31/12 đế
 - Ra: `total`, `completed`, `by_day`, `by_board`, `unfinished` (việc chưa xong).
 
 ### `create_event`
-- Vào: `title`, `date`, `board_id` bắt buộc; `start_time` và `end_time` (có cả hai, kết thúc sau bắt đầu, trong cùng ngày) hoặc `is_all_day` = true và không có giờ; tuỳ chọn `location`, `description`, `reminder_note`, `is_important`, `source`, `external_id`.
+- Vào: `title`, `date`, `board_id` bắt buộc; `start_time` và `end_time` (có cả hai, kết thúc sau bắt đầu, trong cùng ngày) hoặc `is_all_day` = true và không có giờ; tuỳ chọn `location`, `description`, `remind_before_minutes`, `reminder_note`, `is_important`, `source`, `external_id`.
 - `source` mặc định `agent` (app hiện "Từ Agent"); không nhận `app`, vì giá trị đó dành cho sự kiện người dùng tạo trong app.
-- Ra: `event`, `created`, `deleted`, `warnings` (danh sách sự kiện trùng giờ).
+- Ra: `event`, `created`, `deleted`, `remind_before_minutes` (mốc nhắc đang lưu, null = không có), `warnings` (danh sách sự kiện trùng giờ).
 - `date`, `start_time`, `end_time` là giờ Việt Nam (D-24). Giờ từ nguồn ngoài (ví dụ giờ Pháp) phải đổi sang giờ Việt Nam trước khi gọi.
-- Không có mốc nhắc: app tự bật chuông mặc định 15 phút cho sự kiện mới kéo về (doc 13 mục 3.1). `reminder_note` là câu hiện trên chuông, khác `description`.
-- Trùng (`source`, `external_id`): trả về bản đã có với `created` = false, kèm `warnings`, không tạo thêm (chạy lại an toàn). `deleted` = true nghĩa là chủ đã xoá sự kiện đó; không được tạo lại. Không gửi `external_id` thì gọi lại sẽ tạo bản thứ hai, nên agent chính nên gửi mã yêu cầu của mình ở trường này.
+- `remind_before_minutes` (D-44): số nguyên 0-1440, báo chuông trước giờ bắt đầu bao nhiêu phút; sự kiện cả ngày tính từ 08:00. Có thì thêm một dòng `reminders` cùng lúc với sự kiện. Không gửi thì không có dòng nào và điện thoại không kêu, trừ khi `is_important` = true (doc 13 mục 3.1). `reminder_note` là câu hiện trên chuông, khác `description`.
+- Trùng (`source`, `external_id`): trả về bản đã có với `created` = false, kèm `warnings`, không tạo thêm (chạy lại an toàn), cũng không thêm mốc nhắc thứ hai và không bật lại mốc nhắc chủ đã tắt. `deleted` = true nghĩa là chủ đã xoá sự kiện đó; không được tạo lại. Không gửi `external_id` thì gọi lại sẽ tạo bản thứ hai, nên agent chính nên gửi mã yêu cầu của mình ở trường này.
 
 ### `complete_event`
 - Vào: `event_id`. Chưa có mốc thời gian hoàn thành vì giai đoạn đầu không có sự kiện lặp.
@@ -114,6 +114,20 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 - Đã có mã 2026-12-25: `agent-core/agent_core/calendar_client.py`, lệnh `/lich` (`command-routing.md` mục 7). Mỗi lần gọi là một `POST /mcp` với JSON-RPC, nhận câu trả lời dạng JSON hoặc SSE. Công cụ đọc dùng token `mcp_read`, công cụ ghi dùng `mcp_write`. Công cụ ghi mất câu trả lời thì thử lại một lần; `create_event` luôn kèm `external_id` nên không nhân đôi.
 - Model chọn công cụ từ tin tự nhiên: có mã 2026-12-25 (`calendar_chat.py`, `command-routing.md` mục 8). Model không thấy kết quả công cụ; lõi viết câu trả lời.
 - Nơi ở (D-41, `calendar_stays.py`): tìm giờ gặp trực tiếp thì gửi `place`, họp online thì không; chủ chưa nói online hay trực tiếp thì hỏi lại. Khoảng có `place_name` null thì ghi rõ là chưa ghi nơi ở. Lõi xem `list_stays` trước để đổi "da nang" thành đúng tên trong app.
+- Báo khi xếp việc ở nơi chủ không có mặt (D-42, `calendar_place_note.py`): trước khi tạo yêu cầu `create_event`, lõi xem `list_stays` rồi thêm một dòng vào yêu cầu chờ duyệt (yêu cầu dài sát 500 ký tự thì dòng này chỉ nằm trong câu trả lời ở khung chat). Chỉ báo, không chặn; dòng này không ghi vào lịch và không tới model.
+- Chuông nhắc (D-44): model trả lời riêng `remind` (chủ có nhờ nhắc việc này không) và số phút; `remind` không phải true thì lõi bỏ số phút, vì model hay điền 0 cho ô không dùng. Không nói bao lâu thì 15. `/lich thêm` bằng luật đọc phần `nhắc 30p` (`calendar_reminders.py`, `command-routing.md` mục 7). Yêu cầu chờ duyệt ghi rõ "nhắc trước 15 phút". Nhờ nhắc mà kết quả không có mốc nhắc (Worker bản cũ) thì lõi báo chưa đặt được chuông.
+
+| Tình huống | Dòng báo |
+|---|---|
+| Biết việc ở nơi nào, app ghi lúc đó chủ ở nơi khác | "⚠️ Việc này ở Đà Nẵng, nhưng app ghi lúc đó bạn ở Quê." Việc vắt qua lúc đổi nơi thì ghi cả hai: "ở Quê và Đà Nẵng" |
+| Cùng nơi, cách lúc đổi nơi ở dưới 2 tiếng | "⚠️ Sát lúc bạn đổi nơi ở (09:00 31/12)." Việc cả ngày chỉ báo khi đổi nơi trong chính ngày đó |
+| Biết nơi, app chưa ghi nơi ở lúc đó | "App chưa ghi nơi ở lúc đó." |
+| Có địa điểm, không rõ thuộc tỉnh/thành nào | "App ghi lúc đó bạn ở Quê, bạn xem lại địa điểm." |
+| Gặp trực tiếp, chưa có địa điểm | "Chưa có địa điểm. App ghi lúc đó bạn ở Quê." |
+| Họp online; không có địa điểm và không rõ có phải gặp trực tiếp không; hai dòng trên mà app chưa ghi nơi ở | Không báo |
+| Không đọc được `list_stays` | "Chưa kiểm tra được nơi ở lúc đó." Yêu cầu vẫn được tạo |
+
+Model điền tỉnh/thành (`place`) và kiểu gặp (`meeting`: `in_person`, `online`, `unclear`) từ lời chủ, không được thấy nơi ở. Câu `/lich thêm` chạy bằng luật không có hai thông tin này nên chỉ dùng được dòng "có địa điểm", trừ khi địa điểm đúng là tên một nơi ở quanh ngày đó (`@ Quê`). Tên như "Quê" không phải tên tỉnh/thành nên việc ở đúng quê vẫn có thể bị báo khác nơi; vì vậy câu báo chỉ nêu hai tên để chủ tự xem.
 
 ## 7. Việc còn mở
 

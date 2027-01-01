@@ -1,6 +1,6 @@
 # Mô hình dữ liệu lịch
 
-Trạng thái: đã duyệt 2026-11-20 (user đồng ý cả bốn đề xuất: cột giữ lại, tách hai cửa, hai cột chuông báo, UUID danh mục). Doc là chuẩn, code Room v5 sửa theo doc (mục 3.6). Còn mở: cảnh báo trùng, `user_id`. Phần "đề xuất" chưa được user chốt. Cập nhật 2026-12-11 (user chốt khi app làm Room v7 + đồng bộ): múi giờ giờ Việt Nam, giữ riêng `description` và `reminder_note`, `has_reminder` cục bộ bật mặc định cho sự kiện kéo về (mục 3.1); mục 3.6 ghi tiến độ Room v7.
+Trạng thái: đã duyệt 2026-11-20 (user đồng ý cả bốn đề xuất: cột giữ lại, tách hai cửa, hai cột chuông báo, UUID danh mục). Doc là chuẩn, code Room v5 sửa theo doc (mục 3.6). Còn mở: cảnh báo trùng, `user_id`. Phần "đề xuất" chưa được user chốt. Cập nhật 2026-12-11 (user chốt khi app làm Room v7 + đồng bộ): múi giờ giờ Việt Nam, giữ riêng `description` và `reminder_note`, `has_reminder` cục bộ (mục 3.1); mục 3.6 ghi tiến độ Room v7. Cập nhật 2027-01-01 (D-44): chuông mặc định tắt.
 Nguồn: mã Room v5 và `my_schedule/docs/architecture.md` mục 2 (git pull 2026-11-20, commit 05d0ae1), `my_schedule/my-schedule-sync-app-tasks.md` (cột thêm cho đồng bộ), thiết kế gốc mục 5, D-06, D-08, D-09.
 Mục 3.6 đã đối chiếu với entity Room v5 (đọc 2026-11-20). Bản `my_schedule/` ở ổ D chỉ để đọc (D-19); thay đổi chưa push ở ổ C thì chưa thấy.
 
@@ -40,7 +40,7 @@ Doc này là chuẩn; code app viết lại theo doc (user chốt 2026-11-20). T
 
 Giai đoạn đầu chưa có sự kiện lặp: không có `repeat_rule`, `repeat_days`, `repeat_end_date`; cũng chưa có `completed_at` và `has_reminder` ở `events` (nhắc nhở nằm ở bảng `reminders`). Thêm sau khi cần và ghi `DECISIONS.md`.
 
-`has_reminder` chỉ có trong app, không đồng bộ (user chốt 2026-12-11): sự kiện mới kéo về mà chưa hoàn thành thì app bật chuông mặc định 15 phút, để sự kiện agent tạo qua MCP (không có mốc nhắc) vẫn kêu (doc 14 mục 10 ca 3). Chấp nhận lệch giữa các máy hoặc sau khi cài lại: tắt chuông ở máy này không làm tắt ở máy khác.
+`has_reminder` chỉ có trong app, không đồng bộ. Mặc định tắt (D-44, user chốt 2027-01-01, thay cách bật sẵn 15 phút của D-24): sự kiện kéo về chỉ kêu khi có dòng chưa xoá trong `reminders` hoặc `is_important` = true. Agent đặt mốc nhắc bằng `remind_before_minutes` của `create_event` (doc 12). Xoá mốc nhắc cuối cùng ở một máy thì máy khác cũng tắt chuông, trừ sự kiện quan trọng.
 
 Múi giờ (user chốt 2026-12-11, D-24): mọi `date`, `start_time`, `end_time` là giờ Việt Nam (Asia/Ho_Chi_Minh), lưu dạng chữ không kèm múi giờ. Agent chính đổi giờ của nguồn ngoài (ví dụ giờ Pháp trong email) sang giờ Việt Nam trước khi ghi. App giữ nguyên cách lưu. Các mốc epoch ms (`updated_at`, `created_at`, `completed_at`, `deleted_at`) vẫn là UTC.
 
@@ -52,7 +52,7 @@ Có 10 danh mục mặc định: Công việc, Học tập, Đi chơi, Cuộc h�
 
 ### 3.3 `reminders`
 
-Mốc nhắc trước sự kiện: `id`, `event_id` (khoá ngoại), `remind_before_minutes`, cộng cột chung. Hai cột `is_triggered`, `notification_id` là trạng thái chuông báo riêng từng thiết bị: không đưa vào đích, không đồng bộ, chỉ giữ cục bộ trong app (user chốt 2026-11-20).
+Mốc nhắc trước sự kiện: `id`, `event_id` (khoá ngoại), `remind_before_minutes`, cộng cột chung. Sự kiện cả ngày tính từ 08:00. Hai cột `is_triggered`, `notification_id` là trạng thái chuông báo riêng từng thiết bị: không đưa vào đích, không đồng bộ, chỉ giữ cục bộ trong app (user chốt 2026-11-20).
 
 ### 3.4 `event_completions`
 
@@ -141,7 +141,7 @@ Nếu không tách, luật "không xoá/dời" sẽ mâu thuẫn với việc ng
 - [x] Giữ bộ UUID cố định của 10 danh mục (2026-11-20).
 - [x] Doc 12 đã có `description`, `is_all_day`, `is_important` trong `create_event`/`list_events` (2026-12-25).
 - [x] Quy ước múi giờ: giờ Việt Nam (2026-12-11, mục 3.1).
-- [x] `description` và `reminder_note` giữ riêng; `has_reminder` cục bộ, bật mặc định cho sự kiện kéo về (2026-12-11).
+- [x] `description` và `reminder_note` giữ riêng; `has_reminder` cục bộ (2026-12-11), mặc định tắt, bật khi có `reminders` hoặc `is_important` (2027-01-01, D-44).
 - [x] Cảnh báo trùng: tính khi gọi `create_event`, không thêm cột (2026-12-25).
 - [x] Tách hai cửa (mục 6) (2026-11-20).
 - [x] `user_id`: thêm khi cần RLS (2026-12-24, làm theo đề xuất trong plan agent lịch).
