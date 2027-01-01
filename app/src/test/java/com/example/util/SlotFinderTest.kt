@@ -63,6 +63,13 @@ class SlotFinderTest {
     }
 
     @Test
+    fun `place written differently by the AI is still the recorded place`() {
+        listOf("TP Đà Nẵng", "da nang", "Thành phố Đà Nẵng").forEach {
+            assertEquals(it, 3, SlotFinder.find(request(place = it), emptyList(), stays, now).options.size)
+        }
+    }
+
+    @Test
     fun `online meeting near the move is allowed with a warning`() {
         val day = LocalDate.of(2026, 12, 31)
         val result = SlotFinder.find(

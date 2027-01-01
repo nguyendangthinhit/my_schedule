@@ -9,6 +9,7 @@
 | `data/Migration8To9Test.kt`, `data/StayRepositoryTest.kt`, `models/StayCalendarTest.kt` | Migration v8→v9; lưu/sửa/xoá nơi ở, chặn chồng giờ, cùng nơi cùng màu; cắt chặng theo ngày, câu mô tả |
 | `data/Migration9To10Test.kt`, `models/DayWeatherTest.kt`, `network/WeatherSyncRepositoryTest.kt`, `widget/WidgetWeatherTest.kt`, `ui/DayWeatherSectionTest.kt` | Migration v9→v10; tính buổi giống agent chính; lỗi mạng giữ bản cũ, thiếu số để trống; widget và khung thời tiết khi chưa có dự báo |
 | `util/SlotFinderTest.kt`, `viewmodel/SlotSuggestionFlowTest.kt`, `util/AiDateParserTest.kt` | Giờ trống theo lịch, nơi ở, lúc đổi nơi ở; luồng chat hỏi → thẻ chọn một giờ → thêm (AI giả); ngày không có năm |
+| `util/PlaceWarningTest.kt` | Cảnh báo lịch AI đề xuất ở nơi người dùng không có mặt, cùng các ca với test của agent chính |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
 | `data/SoftDeleteAndRepositoryTest.kt` | Xóa mềm, Repository |
@@ -69,6 +70,8 @@
 14d. Thời tiết (chưa test trên máy): bật thời tiết, có mạng → khung thời tiết có mưa %, chạm mở được các buổi, có dòng nguồn và giờ cập nhật; bật chế độ máy bay, mở lại app → vẫn số cũ, giờ cập nhật không đổi; cài mới khi không có mạng → "Chưa có dự báo thời tiết", widget không hiện nhiệt độ; tắt thời tiết → app và widget không hiện.
 
 14e. Đồng bộ nơi ở (chưa test trên máy): ca 11 đến 14 ở `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10.
+
+14f. Cảnh báo sai nơi (chưa test với AI thật): ghi nơi ở như 14b, nhắn "9h sáng 29/12 cà phê ở Cầu Rồng" (đổi sang ngày đang ở quê) → thẻ có dòng "Việc này ở Đà Nẵng, nhưng lúc đó bạn ở Quê", vẫn được tick và thêm được; cùng câu đó vào ngày ở Đà Nẵng → không báo; "họp online" → không báo; dán danh sách 35 buổi → vẫn đủ 35 thẻ. Hỏi "tuần sau mình ở đâu?" → AI trả lời đúng nơi ở. Thử cả Groq và Gemini.
 
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.

@@ -23,7 +23,7 @@ object SlotFinder {
     private val LATEST = LocalTime.of(23, 59)
     private const val STEP_MINUTES = 30L
     private const val LEAD_MINUTES = 60L
-    private const val MOVE_BUFFER_HOURS = 2L
+    private const val MOVE_BUFFER_HOURS = StayCalendar.MOVE_BUFFER_HOURS
     private const val TIGHT_GAP_MINUTES = 30L
     private const val MAX_OPTIONS = 3
     const val MAX_RANGE_DAYS = 31L
@@ -39,7 +39,7 @@ object SlotFinder {
             request = request,
             busy = inRange.filter { takesTime(it) },
             allDay = inRange.filter { isAllDay(it) },
-            stays = StayCalendar.mergeAdjacent(stays)
+            stays = StayCalendar.mergeAdjacent(StayCalendar.overlapping(stays, rangeStart.minusDays(1), rangeEnd.plusDays(1)))
         )
 
         val inTime = candidates(request, rangeStart, rangeEnd).filter { it.start >= now.plusMinutes(LEAD_MINUTES) }
@@ -153,7 +153,7 @@ object SlotFinder {
         fun canMeetInPerson(slot: MeetingSlot): Boolean {
             if (moveNear(slot) != null) return false
             // Hai chặng chồng nhau mà khác nơi thì coi như không ở nơi đó (doc 12 mục 3)
-            return request.place.isBlank() || staysAt(slot).all { StayCalendar.samePlace(it.placeName, request.place) }
+            return request.place.isBlank() || staysAt(slot).all { StayCalendar.isAt(it, request.place, stays) }
         }
 
         private fun previous(slot: MeetingSlot): Event? =

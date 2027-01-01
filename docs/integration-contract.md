@@ -26,7 +26,7 @@ Phản hồi AI phải chứa khối đặc biệt để app đọc:
 ["E3","E7"]
 ```
 ```
-- `schedule_json` → thẻ chọn lịch; `delete_json` → thẻ xác nhận xóa (mã E# đổi theo từng lượt nhắn). JSON bị cắt giữa chừng được vá lại. Mã `delete_json` không tồn tại bị bỏ và báo trong chat (`AiProposalChecker.extractDeletions`); danh sách xóa rỗng/không đọc được thì không xóa gì. Mục `schedule_json` thiếu/sai ngày, giờ, tên được gắn cảnh báo thay vì im lặng dùng mặc định.
+- `schedule_json` → thẻ chọn lịch; `delete_json` → thẻ xác nhận xóa (mã E# đổi theo từng lượt nhắn). JSON bị cắt giữa chừng được vá lại. Mã `delete_json` không tồn tại bị bỏ và báo trong chat (`AiProposalChecker.extractDeletions`); danh sách xóa rỗng/không đọc được thì không xóa gì. Mục `schedule_json` thiếu/sai ngày, giờ, tên được gắn cảnh báo thay vì im lặng dùng mặc định. Mỗi mục có thể kèm `place` (tỉnh/thành hoặc nhà) và `meeting` (`in_person`, `online`), chỉ để app đối chiếu nơi ở, không lưu.
 - Gemini: app ghép mọi `parts`, bỏ part `thought`.
 - Trường `important` (boolean, tùy chọn, mặc định false) thêm 2026-11-20. Các trường khác theo prompt trong `AIChatViewModel.kt` (title, date, startTime, endTime, category, reminderNote).
 

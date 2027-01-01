@@ -1,5 +1,6 @@
 package com.example.models
 
+import java.text.Normalizer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -26,6 +27,9 @@ val STAY_COLORS = listOf(
 
 /** Tính toán trên các chặng nơi ở, không phụ thuộc giao diện và DB. */
 object StayCalendar {
+    /** Chừa trước và sau lúc đổi nơi ở, để còn đi lại. */
+    const val MOVE_BUFFER_HOURS = 2L
+    private val PLACE_PREFIX = Regex("^(?:tp\\.\\s*|(?:tp|thành phố|thanh pho|tỉnh|tinh)\\s+)")
     private val DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
     private val DATE_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy")
     private val TIME = DateTimeFormatter.ofPattern("HH:mm")
@@ -80,7 +84,28 @@ object StayCalendar {
         return "$from → $to"
     }
 
-    fun samePlace(a: String, b: String): Boolean = a.trim().equals(b.trim(), ignoreCase = true)
+    fun samePlace(a: String, b: String): Boolean = placeKey(a) == placeKey(b)
+
+    /**
+     * [stay] có phải ở [place] không, khi [place] do người dùng hoặc AI viết: "TP Đà Nẵng", "da nang" là "Đà Nẵng".
+     * Chỉ bỏ dấu khi trong [all] không có tên nào viết đúng như vậy, vì "Quê" khác "Quế".
+     */
+    fun isAt(stay: Stay, place: String, all: List<Stay>): Boolean {
+        val wanted = bareName(place)
+        val hasExactName = all.any { bareName(it.placeName) == wanted }
+        val name = bareName(stay.placeName)
+        return if (hasExactName) name == wanted else withoutMarks(name) == withoutMarks(wanted)
+    }
+
+    private fun placeKey(name: String): String =
+        Normalizer.normalize(name, Normalizer.Form.NFC).replace(Regex("\\s+"), " ").trim().lowercase()
+
+    /** Chữ thường, bỏ "TP", "tỉnh"... ở đầu. */
+    fun bareName(name: String): String = placeKey(name).replace(PLACE_PREFIX, "")
+
+    /** Chữ thường, bỏ dấu tiếng Việt. */
+    fun withoutMarks(text: String): String =
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").replace('đ', 'd')
 
     /** Nơi đã có thì giữ màu của nó, nơi mới thì lấy màu chưa dùng. */
     fun colorFor(placeName: String, stays: List<Stay>): String =

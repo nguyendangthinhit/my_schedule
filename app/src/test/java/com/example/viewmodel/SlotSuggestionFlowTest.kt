@@ -128,6 +128,64 @@ class SlotSuggestionFlowTest {
     }
 
     @Test
+    fun `stays stay on the phone when the chat is not about places`() {
+        val stay = Stay("s", "Đà Nẵng", LocalDate.now().atStartOfDay(), LocalDate.now().plusDays(20).atStartOfDay(), "#0EA5E9")
+        send("tuần này mình học mấy buổi?", "Bạn học 3 buổi.", stays = listOf(stay))
+        assertFalse(requests.last().messages.any { it.content.orEmpty().contains("Đà Nẵng | ") })
+    }
+
+    @Test
+    fun `an event away from where the user stays is flagged on its card only`() {
+        val stay = Stay("s", "Quê", LocalDate.now().atStartOfDay(), LocalDate.now().plusDays(20).atStartOfDay(), "#22C55E")
+        fun json(extra: String) = "Mình thêm nhé, bạn xem bên dưới.\n```schedule_json\n" +
+            "[{\"title\":\"Cà phê\",\"date\":\"$nextWeek\",\"startTime\":\"09:00\",\"endTime\":\"10:00\"$extra}]\n```"
+
+        val message = send("9h sáng cà phê ở Cầu Rồng", json(",\"place\":\"Đà Nẵng\",\"meeting\":\"in_person\""), stays = listOf(stay))
+        val item = message.suggestedItems.single()
+        assertEquals(listOf("Việc này ở Đà Nẵng, nhưng lúc đó bạn ở Quê"), item.warnings)
+        assertTrue("Chỉ báo, không bỏ tick", item.isSelected)
+        assertFalse(message.textForModel.contains("Quê"))
+
+        assertTrue(send("gọi 9h", json(",\"place\":null,\"meeting\":\"online\""), stays = listOf(stay)).suggestedItems.single().warnings.isEmpty())
+        assertTrue(send("việc lúc 9h", json(""), stays = listOf(stay)).suggestedItems.single().warnings.isEmpty())
+    }
+
+    @Test
+    fun `stays are still sent on the fourth message about one meeting`() {
+        val stay = Stay("s", "Vinh", LocalDate.now().atStartOfDay(), LocalDate.now().plusDays(20).atStartOfDay(), "#22C55E")
+        listOf("xếp buổi họp với Nam", "buổi chiều", "1 tiếng", "giờ khác đi").forEach {
+            send(it, "Ok bạn nhé.", stays = listOf(stay))
+            assertTrue(it, requests.last().messages.first().content.orEmpty().contains("Vinh | "))
+        }
+    }
+
+    @Test
+    fun `loose place and meeting values from the AI are understood`() {
+        fun item(extra: String) = vm.parseAiResponse(
+            "```schedule_json\n[{\"title\":\"A\",\"date\":\"$nextWeek\",\"startTime\":\"09:00\",\"endTime\":\"10:00\",$extra}]\n```", "thêm"
+        ).second.single().let { it.place to it.isOnline }
+        assertEquals("" to false, item("\"meeting\":\"offline\""))
+        assertEquals("" to true, item("\"place\":\"Online\""))
+        assertEquals("" to null, item("\"place\":\"không rõ\",\"meeting\":\"unclear\""))
+        assertEquals("Đà Nẵng" to false, item("\"place\":\" Đà  Nẵng \",\"meeting\":\"in_person\""))
+    }
+
+    @Test
+    fun `stays are needed only for meetings and places`() {
+        val stays = listOf(Stay("1", "Đà Nẵng", endOfYear.atStartOfDay(), endOfYear.plusDays(3).atStartOfDay(), "#0EA5E9"))
+        fun needed(vararg text: String) = AIScheduleContextHelper.needsStays(text.toList(), stays)
+        listOf("xếp 1 buổi họp với Bạn", "xep 1 buoi hop voi Ban", "HẸN Nam tối mai", "tuần sau mình ở đâu", "cuối tuần đi da nang", "mai về quê")
+            .forEach { assertTrue(it, needed(it)) }
+        listOf("tuần này mình học mấy buổi", "mua hộp bút", "xoá lịch gym ngày mai", "").forEach { assertFalse(it, needed(it)) }
+        assertTrue("Tin trước nói tới họp", needed("xếp buổi họp", "buổi chiều, 1 tiếng"))
+
+        val home = listOf(stays.first().copy(placeName = "Nhà"), stays.first().copy(placeName = "TP Huế"))
+        fun neededAtHome(text: String) = AIScheduleContextHelper.needsStays(listOf(text), home)
+        listOf("thêm lịch gym 7h mai nha", "làm bài tập về nhà lúc 8h", "chuyen lich gym sang mai", "viec gap lam ngay").forEach { assertFalse(it, neededAtHome(it)) }
+        listOf("mai đi Huế", "mai di hue").forEach { assertTrue(it, neededAtHome(it)) }
+    }
+
+    @Test
     fun `no free time explains why instead of an empty card`() {
         val day = nextWeek
         val busy = Event(title = "Trại", startTime = day.atStartOfDay(), endTime = day.plusDays(1).atStartOfDay(), category = EventCategory.PLAY)

@@ -436,6 +436,9 @@ class AIChatViewModel(
                     append("  }\n")
                     append("]\n")
                     append("```\n")
+                    append("- Hai trường KHÔNG bắt buộc, chỉ thêm khi biết rõ từ lời người dùng, không rõ thì bỏ hẳn trường đó, không hỏi lại:\n")
+                    append("  \"place\": tỉnh/thành hoặc nhà (quê...) nơi việc diễn ra, suy từ lời người dùng và địa điểm (Cầu Rồng là \"Đà Nẵng\"). KHÔNG lấy từ [NƠI Ở CỦA NGƯỜI DÙNG], KHÔNG đoán.\n")
+                    append("  \"meeting\": \"in_person\" nếu phải tới tận nơi; \"online\" chỉ khi người dùng nói online, gọi điện hay họp từ xa. Danh sách nhiều buổi học hoặc công việc thì bỏ trường này.\n")
                     append("- Trường \"important\": đặt true CHỈ khi người dùng nói rõ sự kiện đó quan trọng/cần nhắc nổi bật (ví dụ thi, họp quan trọng); mặc định false.\n")
                     append("\nQUY TẮC XÓA / SỬA / THAY THẾ / DỜI LỊCH (RẤT QUAN TRỌNG):\n")
                     append("- Bạn không trực tiếp sửa cơ sở dữ liệu, nhưng bạn ĐỀ XUẤT các sự kiện cần xóa; ứng dụng sẽ hiện thẻ xác nhận và chỉ xóa khi người dùng bấm xác nhận.\n")
@@ -452,7 +455,10 @@ class AIChatViewModel(
 
                     append(SlotRequestParser.PROMPT)
                     append("\n")
-                    append(AIScheduleContextHelper.buildStayContext(stays, today))
+                    // Nơi ở chỉ gửi khi cuộc chat cần tới (user chốt 2026-12-30)
+                    // 4 tin: đủ cho "xếp buổi họp" → "buổi chiều" → "1 tiếng" → "giờ khác đi"
+                    val recentQuestions = validMessages.filter { it.role == MessageRole.USER }.takeLast(4).map { it.text }.ifEmpty { listOf(promptText) }
+                    append(AIScheduleContextHelper.buildStayContext(stays.takeIf { AIScheduleContextHelper.needsStays(recentQuestions, it) }, today))
                     append("\n")
                     append(dbScheduleContext)
                     append("\n")
@@ -586,7 +592,7 @@ class AIChatViewModel(
                 val suggestedItems = AiProposalChecker.annotate(
                     // AI gửi cả hai khối cho cùng một buổi: chỉ giữ thẻ chọn giờ
                     parsedItems.filter { slotRequest == null || !it.title.equals(slotRequest.title, ignoreCase = true) },
-                    allEvents, toDelete
+                    allEvents, toDelete, stays
                 )
                 val slotSearch = slotRequest?.let {
                     SlotFinder.find(it, allEvents.filter { ev -> ev.id !in toDelete }, stays, LocalDateTime.now())
@@ -643,7 +649,7 @@ class AIChatViewModel(
 
                 // If the user pasted an explicit schedule ("Thứ 2 (02/11) - Môn — 09:15–11:15"), read it
                 // locally so it still works while the AI is down.
-                val pastedItems = AiProposalChecker.annotate(parsePastedSchedule(promptText), allEvents)
+                val pastedItems = AiProposalChecker.annotate(parsePastedSchedule(promptText), allEvents, stays = stays)
                 if (pastedItems.isNotEmpty()) {
                     _messages.value = _messages.value.filter { !it.isLoading } + ChatMessage(
                         role = MessageRole.MODEL,
@@ -775,6 +781,13 @@ class AIChatViewModel(
                     val category = obj.optString("category", "STUDY")
                     val reminderNote = obj.optString("reminderNote", "Gợi ý bởi My Schedule AI")
                     val important = obj.optBoolean("important", false)
+                    val rawPlace = if (obj.isNull("place")) "" else obj.optString("place", "").replace(Regex("\\s+"), " ").trim()
+                    val place = rawPlace.takeUnless { it.lowercase() in NOT_A_PLACE }.orEmpty()
+                    val isOnline = when (obj.optString("meeting", "").trim().lowercase()) {
+                        "online" -> true
+                        "in_person", "offline" -> false
+                        else -> if (rawPlace.equals("online", ignoreCase = true)) true else null
+                    }
 
                     suggestedList.add(
                         AISuggestedScheduleItem(
@@ -787,6 +800,8 @@ class AIChatViewModel(
                             isImportant = important,
                             isSelected = true,
                             isAdded = false,
+                            place = place,
+                            isOnline = isOnline,
                             warnings = warnings
                         )
                     )
@@ -835,6 +850,9 @@ class AIChatViewModel(
 
         return Pair(finalText, suggestedList)
     }
+
+    /** AI đôi khi ghi chữ này thay vì bỏ trống `place`. */
+    private val NOT_A_PLACE = setOf("online", "không rõ", "chưa rõ", "unknown", "unclear", "none", "null", "n/a")
 
     /** Đọc "HH:mm"; null nếu không đọc được (để caller biết mà cảnh báo thay vì im lặng dùng mặc định). */
     private fun parseTimeOrNull(timeStr: String): LocalTime? {

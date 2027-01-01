@@ -1,16 +1,17 @@
 package com.example.viewmodel
 
 import com.example.models.Event
+import com.example.models.Stay
 import com.example.models.ai.AISuggestedScheduleItem
+import com.example.util.PlaceWarning
 import org.json.JSONArray
-import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.regex.Pattern
 
 /**
  * Hàng rào kiểm tra đề xuất của AI trước khi người dùng duyệt:
  * - Xóa: chỉ nhận mã E# có thật, báo rõ mã bị bỏ qua.
- * - Thêm: gắn cảnh báo trùng / đụng giờ, bỏ tick sẵn mục trùng.
+ * - Thêm: gắn cảnh báo trùng / đụng giờ / sai nơi ở, bỏ tick sẵn mục trùng.
  * Không tự ghi gì vào DB; mọi thay đổi vẫn do người dùng bấm xác nhận.
  */
 object AiProposalChecker {
@@ -81,7 +82,8 @@ object AiProposalChecker {
     fun annotate(
         items: List<AISuggestedScheduleItem>,
         existing: List<Event>,
-        ignoreEventIds: Set<String> = emptySet()
+        ignoreEventIds: Set<String> = emptySet(),
+        stays: List<Stay> = emptyList()
     ): List<AISuggestedScheduleItem> {
         val others = existing.filter { it.id !in ignoreEventIds }
         val seen = mutableSetOf<Triple<String, java.time.LocalDate, java.time.LocalTime>>()
@@ -105,9 +107,7 @@ object AiProposalChecker {
                     selected = false
                 }
                 else -> {
-                    val start = LocalDateTime.of(item.date, item.startTime)
-                    // Giống AISuggestedScheduleItem.toEvent: giờ kết thúc không sau giờ bắt đầu thì lưu 1 giờ
-                    val end = if (item.endTime.isAfter(item.startTime)) LocalDateTime.of(item.date, item.endTime) else start.plusHours(1)
+                    val (start, end) = item.period
                     val clashes = others.filter { it.startTime < end && it.endTime > start }
                     if (clashes.isNotEmpty()) {
                         val names = clashes.take(2).joinToString(", ") {
@@ -116,6 +116,7 @@ object AiProposalChecker {
                         val more = if (clashes.size > 2) " và ${clashes.size - 2} lịch khác" else ""
                         warnings.add("Đụng giờ với $names$more")
                     }
+                    PlaceWarning.of(item, stays)?.let { warnings.add(it) }
                 }
             }
             item.copy(warnings = warnings, isSelected = selected)

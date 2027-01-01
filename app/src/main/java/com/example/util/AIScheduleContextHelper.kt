@@ -4,6 +4,7 @@ import com.example.models.Event
 import com.example.models.EventCategory
 import com.example.models.Stay
 import com.example.models.StayCalendar
+import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -109,8 +110,38 @@ object AIScheduleContextHelper {
         return text to refMap
     }
 
-    /** Nơi ở từ hôm nay trở đi và số ngày còn lại của tuần, để AI hỏi và xếp lịch đúng nơi. */
-    fun buildStayContext(stays: List<Stay>, today: LocalDate = LocalDate.now(), limit: Int = 20): String = buildString {
+    private val PLACE_WORDS = listOf(
+        "họp", "hẹn", "gặp", "cà phê", "cafe", "offline", "trực tiếp", "ở đâu", "nơi ở", "chỗ ở", "địa điểm", "quê", "di chuyển", "chuyến"
+    )
+    /** Gõ không dấu thì trùng với từ thường gặp: "chuyen lich" (chuyển), "viec gap" (gấp). */
+    private val AMBIGUOUS_WITHOUT_MARKS = setOf("gap", "chuyen")
+    /** Nơi tên "Nhà" không tính: "bài tập về nhà", "mai nha" không phải hỏi về nơi ở. */
+    private const val COMMON_PLACE_NAME = "nhà"
+
+    /**
+     * Có cần gửi nơi ở cho AI không: chỉ khi một trong các tin gần đây của người dùng nói tới gặp gỡ, nơi chốn hoặc
+     * tên một nơi đã ghi. Sót thì không hỏng gì: app vẫn tự đối chiếu nơi ở ([PlaceWarning], [SlotFinder]).
+     */
+    fun needsStays(userMessages: List<String>, stays: List<Stay>): Boolean {
+        val names = PLACE_WORDS + stays.map { StayCalendar.bareName(it.placeName) }.filter { it.isNotEmpty() && it != COMMON_PLACE_NAME }
+        // Tên nhiều chữ ("da nang") gõ không dấu vẫn rõ nghĩa. Từ một chữ thì chỉ so không dấu khi cả tin gõ không dấu:
+        // trong tin có dấu, "nha" và "hộp" không phải "nhà" và "họp"
+        val marked = wholeWords(names + names.filter { ' ' in it }.map { StayCalendar.withoutMarks(it) })
+        val unmarked = wholeWords(names.map { StayCalendar.withoutMarks(it) } - AMBIGUOUS_WITHOUT_MARKS)
+        return userMessages.any { message ->
+            val text = Normalizer.normalize(message, Normalizer.Form.NFC).lowercase()
+            marked.containsMatchIn(text) || (text == StayCalendar.withoutMarks(text) && unmarked.containsMatchIn(text))
+        }
+    }
+
+    private fun wholeWords(words: List<String>): Regex =
+        Regex("(?<![\\p{L}\\p{N}])(?:${words.distinct().joinToString("|") { Regex.escape(it) }})(?![\\p{L}\\p{N}])")
+
+    /**
+     * Số ngày còn lại của tuần và nơi ở từ hôm nay trở đi, để AI hỏi và xếp lịch đúng nơi.
+     * [stays] null: lượt này không cần nên không gửi ([needsStays]).
+     */
+    fun buildStayContext(stays: List<Stay>?, today: LocalDate = LocalDate.now(), limit: Int = 20): String = buildString {
         val sunday = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
         val left = today.until(sunday).days
         append("--- [NƠI Ở CỦA NGƯỜI DÙNG: tên nơi | từ → đến] ---\n")
@@ -118,6 +149,10 @@ object AIScheduleContextHelper {
             if (left == 0) "Hôm nay là Chủ Nhật, ngày cuối của tuần này.\n"
             else "Sau hôm nay, tuần này còn $left ngày (đến Chủ Nhật ${sunday.format(dateFormatter)}).\n"
         )
+        if (stays == null) {
+            append("(Không gửi kèm ở lượt này, ứng dụng vẫn tự đối chiếu. Không đoán nơi ở, không nhắc tới việc này. Chỉ khi người dùng hỏi chính họ đang hoặc sẽ ở đâu thì nhờ họ nhắn lại có chữ \"nơi ở\".)\n")
+            return@buildString
+        }
         val upcoming = stays.filter { it.end > today.atStartOfDay() }.sortedBy { it.start }.take(limit)
         if (upcoming.isEmpty()) append("(Chưa ghi nơi ở nào)\n")
         upcoming.forEach {

@@ -18,9 +18,20 @@ data class AISuggestedScheduleItem(
     val isImportant: Boolean = false,
     val isSelected: Boolean = true,
     val isAdded: Boolean = false,
+    /** Tỉnh/thành hoặc nhà nơi việc diễn ra, trống nếu không rõ. Chỉ để đối chiếu nơi ở, không lưu vào lịch. */
+    val place: String = "",
+    /** true: làm từ xa; false: phải tới tận nơi; null: không rõ. */
+    val isOnline: Boolean? = null,
     /** Cảnh báo cho người dùng: dữ liệu AI thiếu/sai phải đoán, trùng hoặc đụng lịch có sẵn, lịch mẫu của app. */
     val warnings: List<String> = emptyList()
 ) {
+    /** Lúc bắt đầu và kết thúc sẽ lưu: giờ kết thúc không sau giờ bắt đầu thì tính 1 giờ. */
+    val period: Pair<LocalDateTime, LocalDateTime>
+        get() {
+            val start = LocalDateTime.of(date, startTime)
+            return start to if (endTime.isAfter(startTime)) LocalDateTime.of(date, endTime) else start.plusHours(1)
+        }
+
     fun toEvent(availableCategories: List<EventCategory>): Event {
         val matchedCategory = when (categoryType.uppercase()) {
             "STUDY" -> availableCategories.find { it.title.contains("Học", ignoreCase = true) } ?: EventCategory.STUDY
@@ -31,12 +42,7 @@ data class AISuggestedScheduleItem(
             else -> availableCategories.find { it.title.contains("Công việc", ignoreCase = true) } ?: EventCategory.WORK
         }
 
-        val startDateTime = LocalDateTime.of(date, startTime)
-        val endDateTime = if (endTime.isAfter(startTime)) {
-            LocalDateTime.of(date, endTime)
-        } else {
-            startDateTime.plusHours(1)
-        }
+        val (startDateTime, endDateTime) = period
 
         return Event(
             id = UUID.randomUUID().toString(),

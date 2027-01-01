@@ -1,9 +1,15 @@
 # TASK_STATE
 
 ## Đang làm
-Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase từ 2026-12-27, theo từng bước ở `TASK_STATE.md` của repo `Agent`. Sao lưu Google đã tắt nên tới khi đồng bộ chạy được, không gỡ app trên điện thoại.
+Nối agent lịch thật (mục 8 ở bảng Remaining): theo `TASK_STATE.md` của repo `Agent` (đọc 2027-01-01), server đã chạy từ 2026-12-28 và Samsung đã quét QR, đồng bộ lịch đạt; server nhận `stays` từ 2026-12-30. Còn nghiệm thu `stays` và cài lại app. Không gỡ app trên điện thoại: sao lưu Google đã tắt, 54 sự kiện mẫu chỉ có trên máy.
 
 ## Current task
+**23. AI trong app báo sai nơi, chỉ gửi nơi ở khi cần** — user giao 2027-01-01, code xong cùng ngày, đã commit, chưa push. User sẽ test trên máy sau, khi có máy.
+- `util/PlaceWarning.kt` (mới, cùng luật D-42 của agent chính) gắn cảnh báo lên thẻ qua `AiProposalChecker.annotate`; AI gửi thêm `place`, `meeting` trong `schedule_json`. `AIScheduleContextHelper.needsStays` quyết định có gửi nơi ở không. `SlotFinder` nhận tên nơi viết khác ("TP Đà Nẵng", "da nang").
+- Review: `plans/reports/code-reviewer-270101-1200-ai-place-warning.md`; đã sửa lỗi nặng và các lỗi vừa, trừ câu "đều lúc bạn không ở X" vẫn vào chữ của chat (chủ ý, xem `DECISIONS.md`).
+- Kiểm chứng: 238 test, lint, `assembleDebug` qua (2027-01-01).
+- [ ] User test: ca 14f ở `docs/testing-acceptance.md`, với Groq và Gemini thật. Chưa cài lên máy.
+
 **22. Đồng bộ nơi ở, thời tiết không bịa số** — user giao 2026-12-30 theo `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. Plan: `plans/261230-2240-stays-sync-and-honest-weather/plan.md`.
 - `stays` vào `sync/` (đẩy, kéo, con trỏ, gửi lại khi quét QR), không đụng chuông/widget. Doc mới đã chép sang `docs/agent-chinh/`.
 - Bỏ dự báo bịa ở app và widget; khả năng mưa theo buổi; ghi nguồn và giờ cập nhật; không log toạ độ. Room v10.
@@ -23,9 +29,7 @@ Nối agent lịch thật (mục 8 ở bảng Remaining): user làm Supabase t�
   - [ ] Cài đè APK lên Redmi (không gỡ app: sao lưu đã tắt, gỡ là mất lịch). Mở app, lịch cũ còn đủ (migration v8→v9).
   - [ ] Nơi ở: ca 14b. Gợi ý giờ họp với Groq/Gemini thật: ca 14c (`docs/testing-acceptance.md`).
 - Phía agent lịch (2026-12-30): đã gộp đề xuất `stays`, commit; theo ghi chép bên đó server đã deploy, app gửi `stays` được. Bàn giao cho app: `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. Yêu cầu cảnh báo sai nơi đã viết, chờ bên đó làm: `D:\py\git\Agent\docs\change-proposal-place-conflict-warning.md`.
-- **Chưa làm trong app. User đang giao một số việc cho Claude khác (2026-12-30): hỏi user và xem Git trước khi làm, để không làm trùng.**
-  - Cảnh báo khi AI xếp lịch ở nơi khác nơi ở. User chốt: phải báo. Hiện `AiProposalChecker` chỉ báo đụng giờ.
-  - Chỉ gửi nơi ở cho AI khi cần (user chốt). Hiện `AIChatViewModel` gửi ở mọi tin nhắn.
+- Cảnh báo sai nơi và chỉ gửi nơi ở khi cần: xong ở task 23.
 - Chờ user chốt: việc không ghi giờ có tính là bận cả ngày không (agent lịch: có; app: chỉ nhắc).
 
 **20. Tắt sao lưu Android** — xong 2026-12-27 (user chọn).
@@ -153,7 +157,7 @@ Danh sách trình user 2026-12-26. Việc chưa có "user duyệt" thì hỏi tr
 | 5 | ~~Thử báo lỗi khi key sai trên Samsung (task 15, 16)~~ | Agent + user | Đạt 2026-12-27 bằng key giả: chat, bảng key, Study Planner, Weekly Review, ô hỏi thêm, tự chuyển sang Groq |
 | 6 | Khởi động lại máy xem chuông còn kêu (task 4) | User | Samsung rồi Redmi; `docs/testing-acceptance.md` mục 11 |
 | 7 | Tick từ widget, nút "Hoàn thành" ở màn sự kiện quan trọng (task 14); các ca test tay còn lại: AI, Study Planner, Weekly Review, nhắc việc | User | `docs/testing-acceptance.md` |
-| 8 | Nối agent lịch thật: user tạo project Supabase (Singapore), chạy SQL `0001`-`0005`, nhập secret; deploy; sao lưu lịch, quét QR, nghiệm thu doc 14 mục 10 | User, rồi agent ở repo `Agent` | Đang chặn toàn bộ phần đồng bộ; các bước ở `TASK_STATE.md` của repo `Agent` |
+| 8 | Nối agent lịch thật: user tạo project Supabase (Singapore), chạy SQL `0001`-`0005`, nhập secret; deploy; sao lưu lịch, quét QR, nghiệm thu doc 14 mục 10 | User, rồi agent ở repo `Agent` | Đã deploy, đồng bộ lịch đạt trên Samsung 2026-12-28; còn nghiệm thu `stays`. Các bước ở `TASK_STATE.md` của repo `Agent` |
 | 9 | Xoá và tạo lại key Groq từng lộ trong chat | User | Chưa rõ đã làm chưa (`docs/archive/TEMP_AI_FIX_NOTES.md`) |
 | 10 | Để sau: chuẩn bị phát hành (`docs/deployment.md`), bản web, sự kiện lặp | Chưa định | Sự kiện lặp hoãn theo doc 13 mục 3.6 |
 

@@ -129,3 +129,9 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** agent lịch đã nhận bảng `stays`; user giao làm theo `D:\py\git\Agent\docs\handover-to-my-schedule-weather-and-stays.md`. App từng tự dựng 7 ngày dự báo khi lỗi mạng, widget tự hiện "32°C, nắng".
 - **Quyết định:** `stays` đồng bộ như bốn bảng kia (thay phần "chỉ lưu trên máy" ở quyết định nơi ở phía trên), nhưng không đặt lại chuông. Lưu số liệu thời tiết theo giờ, tính buổi lúc hiện, cùng công thức với `agent-core/agent_core/weather.py`. Lỗi thì giữ bản cũ kèm giờ cập nhật; migration v10 xoá dự báo cũ vì không phân biệt được thật hay bịa.
 - **Chưa làm:** dự báo theo nơi ở (chờ user chọn).
+
+## 2027-01-01 — AI trong app báo sai nơi; chỉ gửi nơi ở cho AI khi cần
+- **Bối cảnh:** user chốt 2026-12-30 hai việc này, giao làm 2027-01-01. Agent chính đã có cảnh báo tương tự (D-42).
+- **Quyết định:** AI chỉ nêu nơi và kiểu gặp của việc, app tự so với `stays` và hiện cảnh báo trên thẻ; cảnh báo trên thẻ không gửi cho AI. Ngoại lệ: không tìm được giờ họp ở X thì câu "đều lúc bạn không ở X" nằm trong chữ của chat nên AI đọc được ở lượt sau (cần để gợi ý đổi ngày). Nơi ở chỉ gửi khi các tin gần đây có từ về gặp gỡ, nơi chốn hoặc tên nơi đã ghi (trừ nơi tên "Nhà", vì chữ này quá thường gặp).
+- **Vì sao dùng luật từ khoá:** để AI tự xin thì tốn thêm một lượt gọi mỗi lần. Sót từ khoá thì cảnh báo và gợi ý giờ họp vẫn đúng vì app tự tính.
+- **Khác D-42:** chưa ghi nơi ở nào thì không báo gì; không có trường địa điểm riêng nên hai câu về địa điểm gộp làm một.

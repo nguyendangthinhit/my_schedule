@@ -60,7 +60,7 @@ Không có tài khoản. Quyền Android: INTERNET, vị trí, POST_NOTIFICATION
 ## 9. Flow nghiệp vụ
 1. Thêm sự kiện: AddEvent → Repository.insertEvent → chuông + widget.
 2. Hoàn thành: toggle → `event_completions` theo ngày.
-3. AI lên lịch: dán → AI → `AiProposalChecker` (đối chiếu mã xóa, gắn cảnh báo trùng/đụng giờ) → thẻ chọn/thẻ xác nhận xóa → người dùng bấm → Repository.
+3. AI lên lịch: dán → AI → `AiProposalChecker` (đối chiếu mã xóa, gắn cảnh báo trùng/đụng giờ, sai nơi ở qua `util/PlaceWarning.kt`) → thẻ chọn/thẻ xác nhận xóa → người dùng bấm → Repository.
 4. AI xóa: `delete_json` → thẻ xác nhận → `deleteEvents` (xóa mềm).
 5. Failover: lỗi key → xoay key → đổi model → đổi nhà cung cấp → `parsePastedSchedule` cục bộ.
 6. Nhắc việc: AlarmManager → `NotificationReceiver` → thông báo/chuông. Sự kiện `is_important`: → kênh `schedule_event_channel_important` + full-screen intent → `ImportantEventActivity` (đã Đã xem / Hoàn thành / Mở app).

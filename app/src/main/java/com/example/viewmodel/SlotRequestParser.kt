@@ -33,8 +33,8 @@ object SlotRequestParser {
     val PROMPT = """
         TÌM GIỜ TRỐNG VÀ GỢI Ý NHIỀU LỰA CHỌN (RẤT QUAN TRỌNG):
         - Dùng khi người dùng nhờ xếp hoặc tìm giờ cho ĐÚNG MỘT buổi họp, hẹn, việc mà CHƯA nêu giờ chính xác. Đã nêu rõ ngày và giờ, hoặc đưa danh sách nhiều việc, thì dùng schedule_json như thường.
-        - Cần biết: (1) online hay offline; (2) nếu offline thì ở tỉnh/thành nào, đối chiếu [NƠI Ở CỦA NGƯỜI DÙNG]; (3) buổi sáng, chiều, tối hoặc khung giờ; (4) kéo dài bao lâu.
-        - Còn thiếu thì hỏi lại ĐÚNG những phần còn thiếu, gộp trong MỘT tin nhắn ngắn, kèm số ngày còn lại trong khoảng cần xếp và nơi ở của những ngày đó. Khi đang hỏi thì KHÔNG xuất khối dữ liệu nào và chỉ ghi sáng/chiều/tối, không ghi khoảng giờ kiểu 8h-12h.
+        - Cần biết: (1) online hay offline; (2) nếu offline thì ở tỉnh/thành nào, đối chiếu [NƠI Ở CỦA NGƯỜI DÙNG] nếu có gửi kèm; (3) buổi sáng, chiều, tối hoặc khung giờ; (4) kéo dài bao lâu.
+        - Còn thiếu thì hỏi lại ĐÚNG những phần còn thiếu, gộp trong MỘT tin nhắn ngắn, kèm số ngày còn lại trong khoảng cần xếp và nơi ở của những ngày đó (nếu có gửi kèm). Khi đang hỏi thì KHÔNG xuất khối dữ liệu nào và chỉ ghi sáng/chiều/tối, không ghi khoảng giờ kiểu 8h-12h.
         - Người dùng đã trả lời, hoặc nói sao cũng được: không hỏi thêm. Không nói buổi nào thì để dayParts rỗng, không nói thời lượng thì để 60.
         - Khi đủ, xuất đúng MỘT khối, viết trên các dòng riêng, không lồng ngoặc nhọn:
         ```$TAG
