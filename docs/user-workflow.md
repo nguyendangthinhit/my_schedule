@@ -23,6 +23,8 @@ Nguồn: suy ra từ code và ghi chú cũ (`docs/archive/project-state-old.md`,
 - Bắt đầu: tab "Lịch trình" → chọn chế độ.
 - Kết quả: hiển thị sự kiện, lịch âm, ngày lễ, thời tiết nếu bật. Chỉ đọc.
 - Thời tiết: nhiệt độ, khả năng mưa, giờ cập nhật, nguồn Open-Meteo.com; chạm để xem Sáng/Trưa/Chiều/Tối (hôm nay chỉ tính giờ còn lại). Mất mạng: giữ bản cũ kèm giờ cập nhật; chưa có bản nào: "Chưa có dự báo thời tiết". Quay lại app khi dự báo quá 1 giờ thì tự lấy lại.
+- Widget vuông và ngang: nhiệt độ và khả năng mưa của phần còn lại hôm nay. App đóng vẫn tự lấy dự báo mới khoảng 1 giờ một lần, máy ngủ lâu thì trễ hơn (`network/WeatherRefresh.kt`, chạy cùng `SyncWorker`), theo vị trí lần mở app gần nhất.
+- Hỏi trong chat AI ("mai có mưa không", "3 ngày tới ngày nào đi chơi được"): AI trả lời theo đúng dự báo đang hiện trên lịch. Chỉ có 7 ngày, ở nơi của máy; hỏi nơi khác hoặc tin bão thì AI nói chưa có (`util/AiWeatherContext.kt`).
 
 ## Luồng 3b. Nơi ở trên lịch
 - Bắt đầu: tab "Lịch trình", bấm dòng có biểu tượng ghim dưới thanh chọn ngày.

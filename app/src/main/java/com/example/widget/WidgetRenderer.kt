@@ -208,7 +208,7 @@ object WidgetRenderer {
         val views = RemoteViews(context.packageName, layoutId)
 
         // Date and Weather
-        views.setTextViewText(R.id.tv_compact_date, data.fullDate)
+        views.setTextViewText(R.id.tv_compact_date, if (data.weatherShort.isEmpty()) data.fullDate else data.shortDate)
         views.setTextViewText(R.id.tv_compact_weather, data.weatherShort)
         views.setViewVisibility(R.id.tv_compact_weather, if (data.weatherShort.isEmpty()) View.GONE else View.VISIBLE)
 

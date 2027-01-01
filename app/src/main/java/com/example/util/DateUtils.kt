@@ -84,6 +84,12 @@ object DateUtils {
         return "$dayOfWeek, $dayStr/$monthStr"
     }
 
+    /** "T6, 01/01", "CN, 03/01": cho widget ngang, chỗ hẹp vì còn thời tiết bên cạnh. */
+    fun formatWidgetShortDate(date: LocalDate): String {
+        val day = if (date.dayOfWeek == DayOfWeek.SUNDAY) "CN" else "T${date.dayOfWeek.value + 1}"
+        return String.format("%s, %02d/%02d", day, date.dayOfMonth, date.monthValue)
+    }
+
     fun formatWidgetFullDate(date: LocalDate): String {
         val dayOfWeek = getVietnameseDayOfWeek(date.dayOfWeek)
         val dayStr = String.format("%02d", date.dayOfMonth)

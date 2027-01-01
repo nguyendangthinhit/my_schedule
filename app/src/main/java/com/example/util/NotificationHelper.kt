@@ -335,7 +335,10 @@ object NotificationHelper {
         context: Context,
         repository: EventRepository,
         newEventIds: Set<String> = emptySet()
-    ) = rescheduleLock.withLock { rescheduleAll(context, repository, newEventIds) }
+    ) = withContext(Dispatchers.IO) {
+        // Khoá được lấy và nhả ngay trên luồng nền: nhả khoá không phải chờ luồng giao diện của nơi gọi
+        rescheduleLock.withLock { rescheduleAll(context, repository, newEventIds) }
+    }
 
     private val rescheduleLock = Mutex()
 
@@ -343,7 +346,7 @@ object NotificationHelper {
         context: Context,
         repository: EventRepository,
         newEventIds: Set<String>
-    ) = withContext(Dispatchers.IO) {
+    ) {
         // 1. Cancel alarms of events that are deleted, completed or no longer have a reminder
         val silentEventIds = try {
             repository.getEventIdsWithoutReminder()

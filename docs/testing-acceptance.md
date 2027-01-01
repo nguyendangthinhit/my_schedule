@@ -11,6 +11,7 @@
 | `util/SlotFinderTest.kt`, `viewmodel/SlotSuggestionFlowTest.kt`, `util/AiDateParserTest.kt` | Giờ trống theo lịch, nơi ở, lúc đổi nơi ở; luồng chat hỏi → thẻ chọn một giờ → thêm (AI giả); ngày không có năm |
 | `sync/LiveSyncTest.kt` | Tự đồng bộ khi app đang mở: chạy theo nhịp, dừng khi rời app, bỏ lượt khi mất mạng, giãn nhịp khi lỗi |
 | `sync/SyncAlarmTest.kt` | Báo thức đồng bộ 15 phút chạy được cả khi máy ngủ; sự kiện về trễ được báo ngay một lần |
+| `util/AiWeatherContextTest.kt` | Chỉ gửi dự báo cho AI khi được hỏi; bỏ giờ đã qua; không có dự báo thì nói lý do |
 | `ui/AddEventScreenTest.kt`, `models/MergeUserEditsTest.kt` | Màn thêm/sửa: chuông mặc định tắt; thay đổi đồng bộ về lúc đang sửa không bị ghi đè, sự kiện đã bị xoá không tự thêm lại |
 | `util/PlaceWarningTest.kt` | Cảnh báo lịch AI đề xuất ở nơi người dùng không có mặt, cùng các ca với test của agent chính |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
@@ -82,6 +83,8 @@
 
 14i. App đóng vẫn nhận lịch và kêu (chưa test trên máy): pin để "Không hạn chế", tắt app, tắt màn hình, để yên máy; cho agent thêm một việc có nhắc sau khoảng 1 tiếng → không mở app, chuông vẫn kêu đúng mốc. Giả lập máy ngủ sâu: `adb shell dumpsys deviceidle force-idle` (xong thì `unforce`). Thêm việc diễn ra sau 20 phút, mốc nhắc 30 phút → báo ngay khi về máy. Thử trên cả Samsung và Redmi.
 
+14j. Thời tiết trên widget và trong chat (chưa test trên máy, chưa thử AI thật): widget vuông và ngang hiện "24°C 💧40%", ngày không bị cắt; để app đóng vài giờ → mở app ra thấy giờ cập nhật mới. Chat: "3 ngày tới ngày nào nắng" → AI nêu đúng ngày, buổi khớp khung thời tiết trên lịch; "cuối tuần Hà Nội có mưa không" → nói chưa có dự báo ở đó; "có bão không" → nói chưa có tin; tắt thời tiết rồi hỏi → nói đang tắt. Thử cả Groq và Gemini.
+
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
 16. Nâng app từ v7 lên v8 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (119 sự kiện, 10 danh mục, 66 nhắc, 55 hoàn thành, trước và sau như nhau; thêm `ai_conversations`, `ai_chat_messages`). Bản DB trước khi cài ở scratchpad phiên.
@@ -103,11 +106,11 @@ Làm được ngay:
 - [ ] 14f. Cảnh báo sai nơi, với Groq và Gemini thật.
 - [ ] 14b, 14e. Nơi ở trên lịch và đồng bộ nơi ở.
 - [ ] 14c. Gợi ý giờ họp, với Groq và Gemini thật.
-- [ ] 14d. Thời tiết.
+- [ ] 14d, 14j. Thời tiết trên lịch, widget và trong chat AI.
 - [ ] 11. Khởi động lại máy, chuông vẫn kêu (nhất là Redmi).
 
-Chờ agent chính gửi được mốc nhắc:
-- [ ] 14i. App đóng vẫn nhận lịch và kêu. Trước đó có thể thử bằng cách bật nhắc cho sự kiện trên một máy khác cùng đồng bộ.
+Cùng agent chính (đã gửi được mốc nhắc từ 2027-01-01, D-44):
+- [ ] 14i. App đóng vẫn nhận lịch và kêu. Nhắn "17h hôm nay họp, nhắc mình" → 16:45 kêu; "mai 8h đi làm" → không kêu; tắt chuông trong app rồi đồng bộ → không tự bật lại.
 
 ## 5. Môi trường và dữ liệu test
 - Emulator `emulator-5554`, thiết bị thật qua adb (cách chuẩn bị và lệnh: `docs/deployment.md` mục 2).

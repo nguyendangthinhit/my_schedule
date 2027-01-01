@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.ViewModel
@@ -18,7 +19,7 @@ import com.example.models.Event
 import com.example.models.EventCategory
 import com.example.network.ApiSyncResult
 import com.example.network.CalendarSyncRepository
-import com.example.network.WeatherSyncRepository
+import com.example.network.WeatherRefresh
 import com.example.util.EventTimeRules
 import com.example.util.NotificationHelper
 import kotlinx.coroutines.Job
@@ -29,7 +30,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private const val WEATHER_MAX_AGE_MS = 60 * 60 * 1000L
 
 class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
 
@@ -181,28 +181,24 @@ class ScheduleViewModel(private val repository: EventRepository) : ViewModel() {
             list.filter { it.date in today..today.plusDays(6) }.associateBy { it.date }
         }.stateIn(viewModelScope, SharingStarted.Lazily, null)
 
-    private val weatherSyncRepo = WeatherSyncRepository(repository)
     private var weatherJob: Job? = null
+    /** Tới lúc này thì nên lấy lại. Không dùng giờ của dự báo: bản lấy ở nền có thể là của nơi cũ. */
+    private var weatherGoodUntil = 0L
 
     /** Lấy dự báo theo vị trí máy (lần trước / Đà Nẵng nếu chưa lấy được), xem [WeatherLocationResolver]. */
     fun refreshWeather(context: Context) {
         val appContext = context.applicationContext
         weatherJob?.cancel()
         weatherJob = viewModelScope.launch {
-            val (lat, lon) = com.example.util.WeatherLocationResolver.resolve(appContext)
-            if (weatherSyncRepo.sync7DaysWeather(lat = lat, lon = lon)) {
-                com.example.widget.WidgetUpdateHelper.updateAllWidgets(appContext)
-            }
+            val goodFor = WeatherRefresh.atDeviceLocation(appContext, repository)
+            weatherGoodUntil = SystemClock.elapsedRealtime() + goodFor
         }
     }
 
-    /** Quay lại app: lấy lại nếu dự báo đã cũ hoặc lần trước không lấy được. */
+    /** Quay lại app: lấy lại nếu đã quá một giờ hoặc lần trước không lấy được. */
     fun refreshWeatherIfStale(context: Context) {
         if (!_showWeather.value || weatherJob?.isActive == true) return
-        viewModelScope.launch {
-            val updatedAt = repository.getWeatherUpdatedAt() ?: 0L
-            if (System.currentTimeMillis() - updatedAt > WEATHER_MAX_AGE_MS) refreshWeather(context)
-        }
+        if (SystemClock.elapsedRealtime() >= weatherGoodUntil) refreshWeather(context)
     }
 
     init {

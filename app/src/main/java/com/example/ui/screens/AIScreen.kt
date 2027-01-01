@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.MyApplication
+import com.example.models.DayWeather
 import com.example.models.EventCategory
 import com.example.models.MeetingSlot
 import com.example.models.Stay
@@ -49,6 +50,7 @@ import com.example.ui.theme.OnFixedLight
 import com.example.ui.theme.OnFixedLightVariant
 import com.example.ui.theme.greenBadgeTextColor
 import com.example.models.ai.AISuggestedScheduleItem
+import com.example.util.WeatherHelper
 import com.example.viewmodel.AIChatViewModel
 import com.example.viewmodel.AIChatViewModelFactory
 import com.example.viewmodel.ChatMessage
@@ -125,6 +127,12 @@ fun AIScreen(
     val stays by remember(context) {
         (context.applicationContext as? MyApplication)?.stayRepository?.stays ?: flowOf(emptyList<Stay>())
     }.collectAsStateWithLifecycle(emptyList())
+
+    // Dự báo đang hiện trên lịch, để AI trả lời câu hỏi thời tiết; null khi người dùng tắt thời tiết
+    val savedWeather by remember(context) {
+        (context.applicationContext as? MyApplication)?.repository?.weather ?: flowOf(emptyList<DayWeather>())
+    }.collectAsStateWithLifecycle(emptyList())
+    val weather = savedWeather.takeIf { WeatherHelper.isWeatherEnabled(context) }
 
     val todayEvents = remember(allEvents) {
         allEvents.filter {
@@ -383,7 +391,7 @@ fun AIScreen(
                             if (message.isError) {
                                 val lastUserMsg = messages.findLast { it.role == MessageRole.USER }
                                 if (lastUserMsg != null) {
-                                    aiViewModel.sendMessage(lastUserMsg.text, scheduleSummary, allEvents, context, stays)
+                                    aiViewModel.sendMessage(lastUserMsg.text, scheduleSummary, allEvents, context, stays, weather)
                                 }
                             }
                         },
@@ -436,7 +444,7 @@ fun AIScreen(
                             if (prompt.contains("học tập & làm việc", ignoreCase = true) || prompt.contains("phân bổ thời gian", ignoreCase = true)) {
                                 showStudyPlanner = true
                             } else if (!isLoading) {
-                                aiViewModel.sendMessage(prompt, scheduleSummary, allEvents, context, stays)
+                                aiViewModel.sendMessage(prompt, scheduleSummary, allEvents, context, stays, weather)
                             }
                         },
                         label = {
@@ -523,7 +531,7 @@ fun AIScreen(
                                         val text = inputText
                                         inputText = ""
                                         focusManager.clearFocus()
-                                        aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays)
+                                        aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays, weather)
                                     }
                                 }
                             )
@@ -539,7 +547,7 @@ fun AIScreen(
                                 val text = inputText
                                 inputText = ""
                                 focusManager.clearFocus()
-                                aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays)
+                                aiViewModel.sendMessage(text, scheduleSummary, allEvents, context, stays, weather)
                             }
                         },
                         enabled = canSend,

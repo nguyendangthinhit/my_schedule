@@ -13,13 +13,17 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.MyApplication
+import com.example.network.WeatherRefresh
 import java.util.concurrent.TimeUnit
 
 /** Chạy một lần đồng bộ nền; lỗi mạng/5xx thì để WorkManager thử lại với backoff. */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? MyApplication ?: return Result.failure()
-        return when (val outcome = app.syncEngine.sync()) {
+        val outcome = app.syncEngine.sync()
+        // Nhờ cùng nhịp này để widget có dự báo mới khi không mở app, kể cả khi chưa kết nối agent lịch
+        WeatherRefresh.inBackgroundIfStale(app, app.repository)
+        return when (outcome) {
             is SyncOutcome.Success, is SyncOutcome.Skipped -> Result.success()
             SyncOutcome.AuthFailed -> Result.failure()
             is SyncOutcome.Failed -> if (outcome.retryable) Result.retry() else Result.failure()

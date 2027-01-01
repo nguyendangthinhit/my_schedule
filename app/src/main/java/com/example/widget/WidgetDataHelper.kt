@@ -20,6 +20,7 @@ import java.time.format.DateTimeFormatter
 data class WidgetDisplayData(
     val microMiniDate: String,
     val fullDate: String,
+    val shortDate: String,
     val weatherFull: String,
     val weatherShort: String,
     val dateHeader: String,
@@ -279,14 +280,21 @@ object WidgetDataHelper {
         // Không có dự báo thì nói là chưa có, không hiện số mặc định
         val weatherOn = WeatherHelper.isWeatherEnabled(context)
         val weather = if (!weatherOn) null else try {
-            dao.getWeatherForDate(todayStr)?.let { DayWeather.from(listOf(it), emptyList()).firstOrNull() }
+            dao.getWeatherForDate(todayStr)?.let { day ->
+                // Mốc 00:00 ngày mai là giờ cuối của hôm nay
+                val hours = dao.getWeatherHours("${todayStr}T00:00", "${today.plusDays(1)}T00:00")
+                DayWeather.from(listOf(day), hours).firstOrNull()
+            }
         } catch (e: Exception) {
             null
         }
+        val rainText = weather?.rainChance(LocalDateTime.now())?.let { "💧$it%" }
         val weatherShort = weather?.let { w ->
-            listOfNotNull(w.emoji.ifEmpty { null }, w.tempAvg?.let { "$it°C" }).joinToString(" ")
+            listOfNotNull(w.emoji.ifEmpty { null }, w.tempAvg?.let { "$it°C" }, rainText)
+                .joinToString(" ")
         }.orEmpty()
         val weatherFull = when {
+            rainText != null -> weatherShort // đủ chỗ cho bấy nhiêu, biểu tượng đã nói trạng thái trời
             weather != null -> listOf(weatherShort, weather.description).filter { it.isNotEmpty() }.joinToString(" • ")
             weatherOn -> "Chưa có dự báo"
             else -> ""
@@ -295,6 +303,7 @@ object WidgetDataHelper {
         WidgetDisplayData(
             microMiniDate = DateUtils.formatWidgetMicroMiniDate(today),
             fullDate = DateUtils.formatWidgetFullDate(today),
+            shortDate = DateUtils.formatWidgetShortDate(today),
             weatherFull = weatherFull,
             weatherShort = weatherShort,
             dateHeader = DateUtils.formatWidgetHeaderDate(today),

@@ -1,11 +1,18 @@
 package com.example.network
 
+import android.Manifest
+import android.app.Application
 import android.content.Context
+import android.location.Location
+import android.location.LocationManager
+import android.os.SystemClock
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
 import com.example.models.DayWeather
+import com.example.util.WeatherHelper
+import com.example.util.WeatherLocationResolver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
@@ -20,6 +27,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.LocalDate
 
@@ -53,6 +61,55 @@ class WeatherSyncRepositoryTest {
 
     private fun sync() = runBlocking { weather.sync7DaysWeather(16.05, 108.2) }
     private fun saved(): List<DayWeather> = runBlocking { events.weather.first() }
+
+    private fun inBackground() = runBlocking {
+        WeatherRefresh.inBackgroundIfStale(ApplicationProvider.getApplicationContext(), events, weather)
+    }
+
+    @Test
+    fun background_fetchesOnlyWhenOldAndEnabled() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        clock = System.currentTimeMillis() - WeatherRefresh.MAX_AGE_MS - 60_000
+        answer(twoDays)
+        inBackground() // chưa có dự báo nào
+        assertEquals(1, server.requestCount)
+        assertTrue("theo vị trí đã lưu, chưa có thì Đà Nẵng", server.takeRequest().path!!.contains("latitude=16.0544"))
+
+        WeatherHelper.setWeatherEnabled(context, false)
+        inBackground()
+        assertEquals("đang tắt thời tiết thì không gọi", 1, server.requestCount)
+        WeatherHelper.setWeatherEnabled(context, true)
+
+        clock = System.currentTimeMillis()
+        answer(twoDays)
+        inBackground() // bản cũ hơn một giờ
+        assertEquals(2, server.requestCount)
+        inBackground() // vừa lấy xong
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun forecastPlace_changesOnlyWhenTheForecastDoes() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        fun atDevice() = runBlocking { WeatherRefresh.atDeviceLocation(app, events, weather) }
+        answer(twoDays)
+        assertEquals("chưa biết vị trí: sớm thử lại", WeatherRefresh.RETRY_LOCATION_MS, atDevice())
+        assertFalse(WeatherLocationResolver.isForecastLocated(app))
+
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val manager = shadowOf(app.getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+        manager.setProviderEnabled(LocationManager.NETWORK_PROVIDER, true)
+        manager.setLastKnownLocation(LocationManager.NETWORK_PROVIDER, Location(LocationManager.NETWORK_PROVIDER).apply {
+            latitude = 21.03; longitude = 105.85
+            time = System.currentTimeMillis(); elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        })
+        answer("", 500)
+        assertEquals(0L, atDevice())
+        assertFalse("dự báo đang lưu vẫn là của Đà Nẵng", WeatherLocationResolver.isForecastLocated(app))
+        answer(twoDays)
+        assertEquals(WeatherRefresh.MAX_AGE_MS, atDevice())
+        assertTrue(WeatherLocationResolver.isForecastLocated(app))
+    }
 
     private val twoDays = """{
         "daily": {"time": ["2026-12-30", "2026-12-31"], "weathercode": [3, null], "temperature_2m_max": [26.6, 25.0],

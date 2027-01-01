@@ -23,10 +23,14 @@ object WeatherLocationResolver {
     private const val PREFS_NAME = "app_weather_prefs"
     private const val KEY_LAST_LAT = "last_location_lat"
     private const val KEY_LAST_LON = "last_location_lon"
+    private const val KEY_FORECAST_LOCATED = "forecast_located"
     private const val FRESH_LOCATION_MAX_AGE_MS = 30 * 60 * 1000L
     private const val CURRENT_FIX_TIMEOUT_MS = 10_000L
 
-    suspend fun resolve(context: Context): Pair<Double, Double> {
+    suspend fun resolve(context: Context): Pair<Double, Double> = locate(context) ?: lastOrDefault(context)
+
+    /** Vị trí máy lúc này, đã lưu lại; null khi không lấy được. */
+    suspend fun locate(context: Context): Pair<Double, Double>? {
         val appContext = context.applicationContext
         val location = if (WeatherHelper.hasLocationPermission(appContext)) {
             try { findDeviceLocation(appContext) } catch (_: Exception) { null }
@@ -37,8 +41,20 @@ object WeatherLocationResolver {
             saveLastCoordinates(appContext, coords)
             return coords
         }
-        return loadLastCoordinates(appContext) ?: DEFAULT_COORDINATES
+        return null
     }
+
+    /** Không hỏi vị trí máy: vị trí lấy được lần trước, chưa có thì Đà Nẵng. */
+    fun lastOrDefault(context: Context): Pair<Double, Double> = loadLastCoordinates(context) ?: DEFAULT_COORDINATES
+
+    /** Ghi khi lấy xong dự báo: vị trí đã lưu có thể mới hơn dự báo, nếu lần lấy sau đó lỗi mạng. */
+    fun saveForecastPlace(context: Context, place: Pair<Double, Double>) = context
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+        .putBoolean(KEY_FORECAST_LOCATED, place != DEFAULT_COORDINATES).apply()
+
+    /** false: dự báo đang lưu là của nơi mặc định (Đà Nẵng), không phải nơi của máy. */
+    fun isForecastLocated(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_FORECAST_LOCATED, false)
 
     /** Vị trí đã biết còn mới (< 30 phút) thì dùng luôn; không thì hỏi vị trí hiện tại, mạng trước rồi GPS. */
     @SuppressLint("MissingPermission")

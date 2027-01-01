@@ -124,10 +124,15 @@ object AIScheduleContextHelper {
      */
     fun needsStays(userMessages: List<String>, stays: List<Stay>): Boolean {
         val names = PLACE_WORDS + stays.map { StayCalendar.bareName(it.placeName) }.filter { it.isNotEmpty() && it != COMMON_PLACE_NAME }
+        return mentionsAny(userMessages, names, AMBIGUOUS_WITHOUT_MARKS)
+    }
+
+    /** Có tin nào nhắc tới một trong các từ [names] không, kể cả khi gõ không dấu. */
+    internal fun mentionsAny(userMessages: List<String>, names: List<String>, ambiguousWithoutMarks: Set<String>): Boolean {
         // Tên nhiều chữ ("da nang") gõ không dấu vẫn rõ nghĩa. Từ một chữ thì chỉ so không dấu khi cả tin gõ không dấu:
         // trong tin có dấu, "nha" và "hộp" không phải "nhà" và "họp"
         val marked = wholeWords(names + names.filter { ' ' in it }.map { StayCalendar.withoutMarks(it) })
-        val unmarked = wholeWords(names.map { StayCalendar.withoutMarks(it) } - AMBIGUOUS_WITHOUT_MARKS)
+        val unmarked = wholeWords(names.map { StayCalendar.withoutMarks(it) } - ambiguousWithoutMarks)
         return userMessages.any { message ->
             val text = Normalizer.normalize(message, Normalizer.Form.NFC).lowercase()
             marked.containsMatchIn(text) || (text == StayCalendar.withoutMarks(text) && unmarked.containsMatchIn(text))

@@ -140,10 +140,15 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** chuông bật sẵn ở mọi chỗ thêm lịch, nên đi làm, đi học, đánh cầu... đều kêu.
 - **Quyết định (user):** thêm sự kiện thì không nhắc; người dùng tự bật ở việc cần nhắc. Áp cho thêm tay, AI và sự kiện agent gửi về.
 - **Chi tiết (agent chọn):** vẫn tự bật khi người dùng nhờ AI nhắc, khi sự kiện được đánh dấu quan trọng, hoặc khi server có mốc nhắc trong `reminders`. Lịch cũ giữ nguyên chuông đang bật. AI dời lịch thì app mang chuông của lịch cũ sang. Xoá mốc nhắc cuối cùng ở một máy thì máy khác cũng tắt chuông (trước đây chấp nhận lệch, nhưng lần sửa sau ở máy kia lại bật chuông lại cho cả hai).
-- **Lệch doc chuẩn, cần sửa ở repo `Agent`:** doc 13 mục 3.1 và 7, doc 14 mục 4.2 bước 3 và mục 10 ca 3, doc 12 (`create_event`, câu "app tự bật chuông mặc định 15 phút"), D-24. Công cụ MCP chưa có cách đặt mốc nhắc, và `agent-core` hiện không gửi `is_important`, nên mọi sự kiện agent chính thêm đều không kêu, kể cả khi user nhờ "nhắc mình". Cần thêm trường mốc nhắc vào `create_event`.
+- **Lệch doc chuẩn (repo `Agent` đã sửa cùng ngày, D-44):** doc 13 mục 3.1 và 7, doc 14 mục 4.2 bước 3 và mục 10 ca 3, doc 12 (`create_event`, câu "app tự bật chuông mặc định 15 phút"), D-24. Công cụ MCP chưa có cách đặt mốc nhắc, và `agent-core` hiện không gửi `is_important`, nên mọi sự kiện agent chính thêm đều không kêu, kể cả khi user nhờ "nhắc mình". Cần thêm trường mốc nhắc vào `create_event`.
 
 ## 2027-01-01 — App đang mở thì tự đồng bộ 15 giây một lần
 - **Bối cảnh:** user muốn thêm, sửa, xoá ở đâu cũng tự đồng bộ, không phải bấm nút. Chiều gửi lên đã tự động; chiều kéo về chỉ chạy khi mở app và 15 phút một lần.
 - **Quyết định:** thêm `LiveSync` chạy khi app đang hiện; sau khi ghi chờ 2 giây thay vì 5. Màn sửa chụp sự kiện một lần lúc mở và chỉ ghi ô đã sửa, vì đồng bộ dày hơn dễ đè lên nội dung đang sửa. Không cần sửa server (khoảng 20 yêu cầu/phút mỗi máy, giới hạn 120).
 - **App đóng (user đồng ý 15 phút, 2027-01-01):** WorkManager bị Android dồn lại khi máy nằm yên lâu, nên thêm báo thức `SyncAlarmReceiver` 15 phút một lần. Tài liệu Android nói báo thức loại này vẫn chạy trong Doze (không quá khoảng 9-15 phút một lần), nhưng không nói rõ có mạng; cần pin "Không hạn chế" và phải thử trên máy thật.
 - **Giới hạn:** app đóng thì vẫn khoảng 15 phút. Nhanh hơn cần FCM (Redmi ROM nội địa không có) hoặc một dịch vụ nền luôn kết nối, có thông báo thường trực và tốn pin; user chọn giữ 15 phút.
+
+## 2027-01-01 — Dự báo tự cập nhật khi app đóng; AI trong chat biết thời tiết
+- **Bối cảnh:** dự báo chỉ được lấy khi mở app nên widget dễ cũ; chat AI không biết gì về thời tiết. User giao làm.
+- **Quyết định (agent chọn cách làm):** lấy ở nền khoảng 1 giờ một lần, nhờ nhịp của `SyncWorker`, theo vị trí lần mở app gần nhất, không xin quyền vị trí ở nền. Chat gửi kèm đúng dự báo đang hiện trên lịch, chỉ khi người dùng hỏi tới thời tiết (theo từ khoá, như nơi ở), không gửi toạ độ.
+- **Giới hạn:** đi sang nơi khác mà không mở app thì widget vẫn là dự báo nơi cũ. Chat chưa trả lời được nơi khác và tin bão (agent chính có).

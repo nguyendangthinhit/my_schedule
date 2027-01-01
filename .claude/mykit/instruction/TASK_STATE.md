@@ -4,16 +4,23 @@
 Nối agent lịch thật (mục 8 ở bảng Remaining): theo `TASK_STATE.md` của repo `Agent` (đọc 2027-01-01), server đã chạy từ 2026-12-28 và Samsung đã quét QR, đồng bộ lịch đạt; server nhận `stays` từ 2026-12-30. Còn nghiệm thu `stays` và cài lại app. Không gỡ app trên điện thoại: sao lưu Google đã tắt, 54 sự kiện mẫu chỉ có trên máy.
 
 ## Current task
-**24. Chuông là tuỳ chọn, tự đồng bộ** — user giao 2027-01-01, code xong cùng ngày, đã commit, chưa push. User sẽ test sau, khi có máy.
+**25. Dự báo trên widget và trong chat AI** — user giao 2027-01-01, code xong cùng ngày, đã commit và push.
+- Phần trên lịch đã đủ từ task 22. Widget thêm khả năng mưa; `network/WeatherRefresh.kt` lấy dự báo khi app đóng; `util/AiWeatherContext.kt` gửi dự báo cho AI khi được hỏi.
+- Review: `plans/reports/code-reviewer-270101-1635-weather-widget-and-chat.md`; đã sửa H1, M1, M2, M3, M4 A, L1, L3, L4, L6. Để lại L2 (báo thức 15 phút không lấy thời tiết), L5 (vài từ khoá bắt thừa, chỉ tốn thêm chữ).
+- Sửa kèm: khoá đặt chuông ở `NotificationHelper.kt` nay nhả trên luồng nền; trước đó nhả trên luồng giao diện làm test thỉnh thoảng treo.
+- Kiểm chứng: 267 test, lint, `assembleDebug` qua (2027-01-01); xem ảnh chụp Robolectric hai widget. Chưa cài lên máy, chưa thử AI thật.
+- [ ] User test: ca 14j ở `docs/testing-acceptance.md`.
+- Chờ user chọn: khi hỏi thời tiết có gửi kèm nơi ở cho AI không (M4 B), để AI biết ngày nào bạn ở nơi khác.
+
+**24. Chuông là tuỳ chọn, tự đồng bộ** — user giao 2027-01-01, code xong cùng ngày, đã commit và push. User sẽ test sau, khi có máy.
 - Chuông mặc định tắt ở mọi chỗ thêm lịch; nút chuông trên thẻ AI, ô nhắc trên thẻ chọn giờ họp; AI gửi `remind` khi người dùng nhờ nhắc. Luật: `docs/user-workflow.md` Luồng 7.
 - `sync/LiveSync.kt`: app đang mở thì đồng bộ 15 giây một lần; sau khi ghi chờ 2 giây. Luồng 7b.
 - Review: `plans/reports/code-reviewer-270101-1546-optional-reminder-live-sync.md`; đã sửa 2 lỗi nặng, 3 lỗi vừa và L2 (dời lịch bằng AI mất chuông, đồng bộ đè lên màn đang sửa...). Để lại L1: vài chỗ đọc rồi ghi không nằm trong một transaction, lệch nhau cỡ mili giây.
 - Kiểm chứng: 259 test, lint, `assembleDebug` qua (2027-01-01). Chưa cài lên máy, chưa chạy với agent lịch và AI thật.
 - [ ] User test trên máy: danh sách đủ ở `docs/testing-acceptance.md` mục 4b (gồm cả các task 21, 22, 23).
-- [ ] Repo `Agent` sửa doc 12, 13, 14, D-24 và thêm mốc nhắc vào `create_event` và `agent-core`; **chưa có thì sự kiện agent chính thêm không kêu**. Bàn giao: `docs/tmp-handover-to-agent-reminders-and-sync.md` (file tạm, bên đó làm xong thì xoá).
 - App đóng: `sync/SyncAlarmReceiver.kt` đánh thức 15 phút một lần kể cả khi máy ngủ; sự kiện về trễ thì báo ngay. User chọn giữ nhịp 15 phút.
 
-**23. AI trong app báo sai nơi, chỉ gửi nơi ở khi cần** — user giao 2027-01-01, code xong cùng ngày, đã commit, chưa push. User sẽ test trên máy sau, khi có máy.
+**23. AI trong app báo sai nơi, chỉ gửi nơi ở khi cần** — user giao 2027-01-01, code xong cùng ngày, đã commit và push. User sẽ test trên máy sau, khi có máy.
 - `util/PlaceWarning.kt` (mới, cùng luật D-42 của agent chính) gắn cảnh báo lên thẻ qua `AiProposalChecker.annotate`; AI gửi thêm `place`, `meeting` trong `schedule_json`. `AIScheduleContextHelper.needsStays` quyết định có gửi nơi ở không. `SlotFinder` nhận tên nơi viết khác ("TP Đà Nẵng", "da nang").
 - Review: `plans/reports/code-reviewer-270101-1200-ai-place-warning.md`; đã sửa lỗi nặng và các lỗi vừa, trừ câu "đều lúc bạn không ở X" vẫn vào chữ của chat (chủ ý, xem `DECISIONS.md`).
 - Kiểm chứng: 238 test, lint, `assembleDebug` qua (2027-01-01).

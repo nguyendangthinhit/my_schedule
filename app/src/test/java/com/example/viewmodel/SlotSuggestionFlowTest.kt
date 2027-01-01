@@ -216,6 +216,16 @@ class SlotSuggestionFlowTest {
     }
 
     @Test
+    fun `forecast is sent to the AI only when the user asks about weather`() {
+        val title = "[DỰ BÁO THỜI TIẾT]"
+        send("tuần này mình học mấy buổi", "2 buổi")
+        assertFalse(requests.last().messages.first().content.contains(title))
+        assertTrue("vẫn phải dặn không đoán", requests.last().messages.first().content.contains("KHÔNG đoán thời tiết"))
+        send("mai có mưa không", "Chưa có dự báo")
+        assertTrue(requests.last().messages.first().content.contains(title))
+    }
+
+    @Test
     fun `no free time explains why instead of an empty card`() {
         val day = nextWeek
         val busy = Event(title = "Trại", startTime = day.atStartOfDay(), endTime = day.plusDays(1).atStartOfDay(), category = EventCategory.PLAY)

@@ -266,6 +266,9 @@ internal interface ScheduleDao {
     @Query("SELECT * FROM weather_forecasts WHERE date = :date LIMIT 1")
     suspend fun getWeatherForDate(date: String): WeatherForecastEntity?
 
+    @Query("SELECT * FROM weather_hours WHERE time > :after AND time <= :until ORDER BY time ASC")
+    suspend fun getWeatherHours(after: String, until: String): List<WeatherHourEntity>
+
     @Query("SELECT MAX(updatedAt) FROM weather_forecasts")
     suspend fun getWeatherUpdatedAt(): Long?
 

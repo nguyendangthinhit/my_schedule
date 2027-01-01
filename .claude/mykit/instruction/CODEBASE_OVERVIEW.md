@@ -20,10 +20,10 @@ app/src/main/java/com/example/
   data/dao/        ScheduleDao (mọi truy vấn)    data/entities/  Board, Event, Reminder, EventCompletion, Holiday, WeatherForecast + WeatherHour, Stay
   models/          Event, EventInstance, Stay, DayWeather, ai/AISuggestedScheduleItem, dashboard/*
   sync/            Đồng bộ với agent lịch (doc 14): SyncApi, SyncEngine, SyncDao, SyncRowMappers, SyncTables, SyncWorker/SyncScheduler, LiveSync (vòng tự đồng bộ khi app đang mở), SyncAlarmReceiver (báo thức 15 phút khi app đóng), SyncConnection + SyncQrPayload (kết nối bằng QR), token Keystore, con trỏ DataStore. UI: `ui/components/SyncSettingsCard.kt` + `viewmodel/SyncSettingsViewModel.kt`
-  network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), CalendarApiService(+SyncRepository)
+  network/         GeminiApiService, GroqApiService, WeatherApiService(+SyncRepository), WeatherRefresh (lấy dự báo khi mở app và ở nền), CalendarApiService(+SyncRepository)
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
-                   DateUtils (EVENT_ZONE, applyVietnamTimeZone), LunarCalendarHelper, ThemeHelper, WeatherHelper, WeatherLocationResolver (toạ độ thời tiết)
+                   DateUtils (EVENT_ZONE, applyVietnamTimeZone), LunarCalendarHelper, ThemeHelper, WeatherHelper, WeatherLocationResolver (toạ độ thời tiết), AiWeatherContext (dự báo gửi cho AI khi được hỏi)
   viewmodel/       ScheduleViewModel, AIChatViewModel, AIWeeklyReviewViewModel, DashboardViewModel
   viewmodels/      EventViewModel (thư mục thứ hai, tên gần giống)
   ui/screens/      Home, Calendar, AI, AIStudyPlanner, AIWeeklyReview, AddEvent, CategoryDetail, DashboardOverview, Stats, Settings, Welcome, Main

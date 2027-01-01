@@ -16,8 +16,12 @@ import com.example.data.entities.ReminderEntity
 import com.example.viewmodel.ScheduleViewModel
 import com.example.widget.ScheduleWidgetActionReceiver
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -27,6 +31,7 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,6 +40,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.time.LocalDate
+import kotlin.coroutines.CoroutineContext
 
 /** Việc đã xong, đã xoá hoặc đã tắt nhắc thì chuông đã đặt phải bị huỷ, dù thay đổi đến từ app, widget hay đồng bộ. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -127,6 +133,18 @@ class ReminderCancelTest {
         NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(app, repository)
         first.join()
         assertFalse(isArmed(event.id))
+    }
+
+    /** Lượt gọi từ màn hình mà luồng giao diện không chạy tiếp được thì các lượt sau vẫn phải đặt được chuông. */
+    @Test
+    fun passStartedOnAStuckMainThread_doesNotBlockTheNextOnes() = runBlocking {
+        val stuck = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+        }
+        val screen = CoroutineScope(stuck)
+        screen.launch(start = CoroutineStart.UNDISPATCHED) { NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(app, repository) }
+        assertNotNull(withTimeoutOrNull(5_000) { NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(app, repository) })
+        screen.cancel()
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.example.BuildConfig
 import com.example.data.AiChatHistoryRepository
 import com.example.data.entities.AiConversationEntity
 import com.example.models.DEFAULT_REMINDER_OFFSET_MINS
+import com.example.models.DayWeather
 import com.example.models.Event
 import com.example.models.MeetingSlot
 import com.example.models.SlotProposal
@@ -27,6 +28,8 @@ import com.example.util.AiErrorClassifier
 import com.example.util.AiModelInfo
 import com.example.util.AiProvider
 import com.example.util.AIScheduleContextHelper
+import com.example.util.AiWeatherContext
+import com.example.util.WeatherLocationResolver
 import com.example.util.SlotFinder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -367,7 +370,8 @@ class AIChatViewModel(
         scheduleSummary: String? = null,
         allEvents: List<Event> = emptyList(),
         context: android.content.Context? = null,
-        stays: List<Stay> = emptyList()
+        stays: List<Stay> = emptyList(),
+        weather: List<DayWeather>? = null
     ) {
         val promptText = userPrompt.trim()
         if (promptText.isEmpty() || _isLoading.value) return
@@ -475,6 +479,12 @@ class AIChatViewModel(
                     // 4 tin: đủ cho "xếp buổi họp" → "buổi chiều" → "1 tiếng" → "giờ khác đi"
                     val recentQuestions = validMessages.filter { it.role == MessageRole.USER }.takeLast(4).map { it.text }.ifEmpty { listOf(promptText) }
                     append(AIScheduleContextHelper.buildStayContext(stays.takeIf { AIScheduleContextHelper.needsStays(recentQuestions, it) }, today))
+                    append("\n")
+                    if (AiWeatherContext.isNeeded(recentQuestions)) {
+                        append(AiWeatherContext.build(weather, atDevice = context?.let(WeatherLocationResolver::isForecastLocated) == true))
+                    } else {
+                        append(AiWeatherContext.NOT_SENT)
+                    }
                     append("\n")
                     append(dbScheduleContext)
                     append("\n")

@@ -20,7 +20,7 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 | Open-Meteo, Nager.Date | Tích hợp có code, chưa xác minh chạy thực tế gần đây |
 | Agent lịch (API đồng bộ, doc 14) | Code app xong (`sync/` + màn quét QR trong Cài đặt), agent lịch đã deploy, Samsung đồng bộ lịch đạt 2026-12-28 (ghi chép ở repo `Agent`). Bảng `stays`: server nhận từ 2026-12-30, chưa thử với app thật |
 | CI | Không có |
-| Test tự động | Chạy 2027-01-01: 259 test trong mã nguồn, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
+| Test tự động | Chạy 2027-01-01: 267 test trong mã nguồn, 0 lỗi (gồm migration 6→7, engine đồng bộ, kết nối QR, múi giờ VN, vị trí thời tiết) |
 
 ## 3. Tính năng
 - ✅ Hoạt động, user test tay đạt 2026-11-21 (máy thật `RF8R6009JNY`, kết quả do user báo): Room v6 (lịch cũ còn nguyên, thêm/sửa/xóa đúng), hàng rào AI (cảnh báo trùng/đụng giờ, mã xóa không khớp, lịch mẫu có nhãn; `docs/testing-acceptance.md` mục 8b), sự kiện quan trọng nổi toàn màn hình (mục 13).
@@ -32,10 +32,10 @@ Hướng đã chốt (2026-11-20, `AGENTS.md` mục 1b): app là **thành phần
 - ✅ Room v7, v8: migration trên dữ liệu thật máy Samsung giữ đủ (2026-12-11, agent kiểm bằng sqlite).
 - ✅ Lịch sử chat AI nhiều cuộc chat (lưu Room, mở lại, xoá): user test tay trên Samsung đạt 2026-12-12.
 - ✅ Đồng bộ lịch với agent lịch (kéo/đẩy, xoá mềm), kết nối bằng quét QR: đạt trên Samsung 2026-12-28 (ghi chép ở repo `Agent`). Chưa thử: báo token sai, hiện dòng bị từ chối, cài lại app.
-- 🧪 Chuông nhắc là tuỳ chọn, mặc định tắt; app đang mở thì tự đồng bộ 15 giây một lần: code xong 2027-01-01, chưa cài lên máy, chưa chạy với agent lịch thật. App đóng thì báo thức kéo lịch 15 phút một lần. Sự kiện agent chính thêm chưa kêu được vì bên đó chưa gửi mốc nhắc.
+- 🧪 Chuông nhắc là tuỳ chọn, mặc định tắt; app đang mở thì tự đồng bộ 15 giây một lần: code xong 2027-01-01, chưa cài lên máy, chưa chạy với agent lịch thật. App đóng thì báo thức kéo lịch 15 phút một lần. Agent chính gửi được mốc nhắc từ 2027-01-01 (D-44, đã deploy theo ghi chép ở repo `Agent`), chưa nghiệm thu chung.
 - 🧪 AI trong app báo lịch ở sai nơi, chỉ gửi nơi ở cho AI khi cần: code xong 2027-01-01, test với AI giả; chưa thử AI thật, chưa cài lên máy.
 - 🧪 Nơi ở trên lịch (tô màu theo chặng, Room v9): code xong 2026-12-30, có test và ảnh chụp Robolectric; chưa cài lên máy. Đồng bộ `stays` code xong cùng ngày, test với server giả, chưa chạy với agent lịch thật.
-- 🧪 Thời tiết không bịa số, khả năng mưa theo buổi (Room v10): code xong 2026-12-30, chưa cài lên máy.
+- 🧪 Thời tiết không bịa số, khả năng mưa theo buổi (Room v10): code xong 2026-12-30, chưa cài lên máy. Widget có khả năng mưa và tự cập nhật khi app đóng, chat AI trả lời được thời tiết: code xong 2027-01-01, chưa thử AI thật.
 - 🧪 AI gợi ý khoảng 3 giờ họp, chọn một (tính theo lịch và nơi ở): code xong 2026-12-30, test với AI giả; chưa thử AI thật, chưa cài lên máy.
 - 🔲 Chưa có: chính sách quyền riêng tư.
 - ⛔ Không làm: chưa có quyết định "không làm" nào được ghi.

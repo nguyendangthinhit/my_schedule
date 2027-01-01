@@ -123,7 +123,7 @@ Chưa rà soát. Chưa có thông tin.
 |---|---|---|
 | Lịch, ghi chú, địa điểm | Room, bộ nhớ riêng của app | Không mã hóa |
 | API key Gemini/Groq (người dùng nhập) | `SharedPreferences`, mã hoá AES-GCM (`AiKeyVault.kt`) | Khoá nằm trong Android Keystore; khôi phục sang máy khác phải nhập lại key |
-| Vị trí GPS | Dùng để lấy thời tiết (quyền FINE/COARSE, xin khi mở app nếu đang bật thời tiết) | Chỉ gửi tọa độ cho Open-Meteo; tọa độ lần trước lưu trong `app_weather_prefs` |
+| Vị trí GPS | Dùng để lấy thời tiết (quyền FINE/COARSE, xin khi mở app nếu đang bật thời tiết) | Chỉ gửi tọa độ cho Open-Meteo; tọa độ lần trước lưu trong `app_weather_prefs`, dùng khi lấy dự báo ở nền (không hỏi vị trí ở nền). AI chat nhận số dự báo khi được hỏi thời tiết, không nhận tọa độ |
 
 ### 3.3 Dữ liệu rời khỏi thiết bị
 - Khi hỏi AI: nội dung chat và một phần lịch (từ 14 ngày trước trở đi, tối đa 200 mục, bỏ Ngày lễ) gửi tới Google Gemini hoặc Groq.
