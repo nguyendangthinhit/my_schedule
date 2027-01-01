@@ -103,7 +103,37 @@ class SlotSuggestionFlowTest {
         assertEquals(chosen.start, LocalDateTime.of(item.date, item.startTime))
         assertEquals("Họp với Bạn", item.title)
         assertEquals("Online", item.reminderNote)
+        assertFalse("Không tự bật chuông", item.hasReminder)
         assertNull("Bấm lần hai không thêm nữa", vm.takeSlot(message.id, listOf(busy)))
+    }
+
+    @Test
+    fun `reminder chosen on the card is kept when the time is added`() {
+        val message = send("online", block(nextWeek, nextWeek))
+        vm.setSlotReminder(message.id, true)
+        assertTrue(vm.takeSlot(message.id, emptyList())!!.hasReminder)
+    }
+
+    @Test
+    fun `reminder asked for in chat or set on an earlier card is kept`() {
+        assertTrue(send("xếp họp và nhắc mình", block(nextWeek, nextWeek, ",\"remind\":true")).slotProposal!!.hasReminder)
+        // "Giờ khác đi": thẻ mới thay thẻ cũ nhưng giữ ô nhắc đã bật
+        assertTrue(send("giờ khác đi", block(nextWeek, nextWeek)).slotProposal!!.hasReminder)
+    }
+
+    @Test
+    fun `moving an event keeps the reminder the user had set`() {
+        val exam = Event(
+            title = "Thi", startTime = nextWeek.atTime(9, 0), endTime = nextWeek.atTime(10, 0), category = EventCategory.STUDY,
+            hasReminder = true, reminderTimeOffsetMins = 30, isImportant = true
+        )
+        val delete = "Mình dời nhé.\n```delete_json\n[\"E1\"]\n```\n"
+        val added = "```schedule_json\n[{\"title\":\"Thi\",\"date\":\"${nextWeek.plusDays(1)}\",\"startTime\":\"14:00\",\"endTime\":\"15:00\"}]\n```"
+        val moved = send("dời lịch thi sang 14h hôm sau", delete + added, events = listOf(exam)).suggestedItems.single().toEvent(emptyList())
+        assertEquals(Triple(true, 30, true), Triple(moved.hasReminder, moved.reminderTimeOffsetMins, moved.isImportant))
+
+        val slot = send("dời lịch thi sang giờ khác", delete + block(nextWeek, nextWeek), events = listOf(exam)).slotProposal!!
+        assertEquals(Triple(true, 30, true), Triple(slot.hasReminder, slot.reminderOffsetMins, slot.isImportant))
     }
 
     @Test

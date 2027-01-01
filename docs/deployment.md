@@ -40,6 +40,8 @@ Android tiêu chuẩn đã đủ để chuông chạy, nhưng HyperOS/MIUI tự 
 6. Quyền **báo thức & lời nhắc** (`SCHEDULE_EXACT_ALARM`): app khai báo thêm `USE_EXACT_ALARM` nên thường tự có; nếu chuông trễ, kiểm tra lại mục này.
 Những mục trên là hiểu biết chung về MIUI/HyperOS, **chưa được kiểm chứng trên máy Redmi thật trong dự án này**. Cần test tay trên Redmi trước khi coi là đạt (`docs/testing-acceptance.md` mục 11).
 
+**Samsung và máy Android khác:** đặt pin của My Schedule ở "Không hạn chế" (Cài đặt → Ứng dụng → My Schedule → Pin). Ở chế độ khác, máy nằm yên lâu (Doze) có thể chặn mạng, lịch agent thêm sẽ về trễ.
+
 ## 3. Nơi đặt secret/biến
 | Secret | Nơi đặt |
 |---|---|

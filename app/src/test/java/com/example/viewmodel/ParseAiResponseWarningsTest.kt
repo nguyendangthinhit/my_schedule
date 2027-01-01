@@ -3,6 +3,7 @@ package com.example.viewmodel
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +26,19 @@ class ParseAiResponseWarningsTest {
         assertTrue(item.warnings.isEmpty())
         assertEquals(LocalDate.of(2026, 12, 1), item.date)
         assertEquals(LocalTime.of(9, 0), item.startTime)
+    }
+
+    @Test
+    fun `reminder is off unless the user asked for it or the event is important`() {
+        fun item(extra: String) =
+            parse("""[{"title":"Đi làm","date":"2026-12-01","startTime":"09:00","endTime":"10:00"$extra}]""").single()
+        assertFalse(item("").hasReminder)
+        assertFalse(item(""","remind":false""").toEvent(emptyList()).hasReminder)
+        assertTrue(item(""","remind":true""").toEvent(emptyList()).hasReminder)
+        assertTrue(item(""","important":true""").toEvent(emptyList()).run { hasReminder && isImportant })
+        // Người dùng tắt chuông trên thẻ: sự kiện quan trọng không còn nổi lên nữa
+        val silenced = item(""","important":true""").copy(hasReminder = false).toEvent(emptyList())
+        assertFalse(silenced.hasReminder || silenced.isImportant)
     }
 
     @Test

@@ -1168,8 +1168,7 @@ private fun AIStudyPlannerResultView(
                                                     category = timelineItem.category,
                                                     isCompleted = false,
                                                     reminderNote = if (aiError == null) "Lịch học tự động tạo bởi AI Planner" else "Lịch học do app tự xếp theo giờ trống",
-                                                    hasReminder = true,
-                                                    reminderTimeOffsetMins = 15
+                                                    hasReminder = false // người dùng tự bật ở việc cần nhắc
                                                 )
                                             )
                                         }

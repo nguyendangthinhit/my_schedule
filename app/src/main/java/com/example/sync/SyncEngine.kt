@@ -32,7 +32,9 @@ data class SyncStats(
     var conflictsKeptLocal: Int = 0,
     var skippedRows: Int = 0,
     /** Lịch, danh mục hoặc mốc nhắc đã đổi: cần đặt lại chuông và làm mới widget. */
-    var alarmsAffected: Boolean = false
+    var alarmsAffected: Boolean = false,
+    /** Sự kiện lần đầu về máy này: mốc nhắc đã lỡ mà chưa tới giờ thì phải báo ngay. */
+    val newEventIds: MutableSet<String> = mutableSetOf()
 )
 
 /**
@@ -44,7 +46,7 @@ class SyncEngine internal constructor(
     private val credentials: SyncCredentialsStore,
     private val state: SyncStateStore,
     private val apiFactory: (SyncCredentials) -> SyncApi,
-    private val onDataChanged: suspend () -> Unit,
+    private val onDataChanged: suspend (newEventIds: Set<String>) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     private val tables = syncTables(db.syncDao())
@@ -76,14 +78,14 @@ class SyncEngine internal constructor(
         } finally {
             // Kể cả khi bảng sau lỗi hoặc lần chạy bị huỷ: dòng đã vào Room và con trỏ đã qua nó, lần sau không kéo lại
             // nữa, nên không đặt chuông ngay bây giờ thì sự kiện đó không bao giờ kêu.
-            if (stats.alarmsAffected) withContext(NonCancellable) { applyDataChange() }
+            if (stats.alarmsAffected) withContext(NonCancellable) { applyDataChange(stats.newEventIds) }
         }
         record(outcome)
         outcome
     }
 
-    private suspend fun applyDataChange() = try {
-        onDataChanged()
+    private suspend fun applyDataChange(newEventIds: Set<String>) = try {
+        onDataChanged(newEventIds)
     } catch (e: Exception) {
         Log.w(TAG, "Không đặt lại được chuông/widget: ${e.javaClass.simpleName}")
     }
@@ -214,6 +216,7 @@ class SyncEngine internal constructor(
         if (!table.parentExists(row)) return ApplyResult.MISSING_PARENT
         val entity = table.fromRow(row, local)
         table.upsert(entity)
+        if (local == null && table.name == "events") stats.newEventIds += id
         table.afterApply(entity)
         db.syncDao().clearRejection(table.name, id) // bản server đã thay dòng từng bị từ chối
         return ApplyResult.APPLIED

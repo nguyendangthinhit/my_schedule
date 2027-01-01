@@ -40,7 +40,7 @@ object SlotRequestParser {
         ```$TAG
         {"title": "Họp với Bạn về dự án", "mode": "offline", "place": "Đà Nẵng", "from": "yyyy-MM-dd", "to": "yyyy-MM-dd", "dayParts": ["MORNING"], "startAfter": "", "endBefore": "", "durationMinutes": 60, "category": "MEETING", "note": "nội dung cần bàn, địa điểm cụ thể nếu có", "exclude": []}
         ```
-        - mode: "online" hoặc "offline". place: chép đúng tên trong [NƠI Ở CỦA NGƯỜI DÙNG] nếu có; quán, phòng cụ thể thì ghi ở note. dayParts: MORNING, AFTERNOON, EVENING. startAfter/endBefore: "HH:mm", chỉ ghi khi người dùng nêu khung giờ.
+        - mode: "online" hoặc "offline". place: chép đúng tên trong [NƠI Ở CỦA NGƯỜI DÙNG] nếu có; quán, phòng cụ thể thì ghi ở note. dayParts: MORNING, AFTERNOON, EVENING. startAfter/endBefore: "HH:mm", chỉ ghi khi người dùng nêu khung giờ. Người dùng nhờ nhắc hoặc báo chuông cho buổi đó thì thêm "remind": true, không thì bỏ trường này.
         - Ứng dụng sẽ tự đối chiếu lịch thật và nơi ở rồi hiện thẻ khoảng 3 khung giờ để người dùng chọn một. Vì vậy phần chữ chỉ viết 1 câu ngắn, KHÔNG tự nêu giờ cụ thể, KHÔNG nói đã thêm vào lịch, KHÔNG xuất schedule_json cho buổi đó.
         - Người dùng muốn giờ khác: xuất lại khối này, exclude chứa giờ bắt đầu đã gợi ý, dạng "yyyy-MM-ddTHH:mm".
     """.trimIndent() + "\n"
@@ -76,7 +76,8 @@ object SlotRequestParser {
                 try { LocalDateTime.parse(it.replace(' ', 'T')) } catch (_: Exception) { null }
             },
             categoryType = text(json, "category").uppercase().ifBlank { "MEETING" },
-            note = text(json, "note")
+            note = text(json, "note"),
+            remind = text(json, "remind").equals("true", ignoreCase = true)
         )
     }
 

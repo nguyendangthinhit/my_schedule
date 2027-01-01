@@ -78,6 +78,11 @@ internal interface SyncDao {
     @Query("UPDATE events SET has_reminder = 1 WHERE id = :eventId AND has_reminder = 0")
     suspend fun enableEventReminder(eventId: String)
 
+    /** Mốc nhắc cuối cùng đã bị xoá ở máy khác thì tắt chuông ở đây; không thì lần sửa sau sẽ tạo lại mốc nhắc. */
+    @Query("""UPDATE events SET has_reminder = 0 WHERE id = :eventId AND is_important = 0
+        AND NOT EXISTS (SELECT 1 FROM reminders WHERE event_id = :eventId AND deleted_at IS NULL)""")
+    suspend fun disableEventReminderIfNoneLeft(eventId: String)
+
     @Upsert suspend fun upsertRejection(row: SyncRejectionEntity)
 
     @Query("DELETE FROM sync_rejections WHERE table_name = :table AND row_id = :id")

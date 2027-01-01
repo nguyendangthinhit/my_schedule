@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
 import com.example.data.AiChatHistoryRepository
 import com.example.data.entities.AiConversationEntity
+import com.example.models.DEFAULT_REMINDER_OFFSET_MINS
 import com.example.models.Event
 import com.example.models.MeetingSlot
 import com.example.models.SlotProposal
@@ -285,6 +286,16 @@ class AIChatViewModel(
         }
     }
 
+    /** Bật/tắt chuông nhắc cho một mục trên thẻ AI đề xuất. */
+    fun toggleItemReminder(messageId: String, itemId: String) {
+        _messages.value = _messages.value.map { msg ->
+            if (msg.id != messageId) msg
+            else msg.copy(suggestedItems = msg.suggestedItems.map { item ->
+                if (item.id == itemId && !item.isAdded) item.copy(hasReminder = !item.hasReminder) else item
+            })
+        }
+    }
+
     fun toggleSelectAll(messageId: String, selectAll: Boolean) {
         _messages.value = _messages.value.map { msg ->
             if (msg.id == messageId) {
@@ -321,6 +332,10 @@ class AIChatViewModel(
 
     fun selectSlot(messageId: String, slot: MeetingSlot) = updateSlots(messageId) {
         if (it.isOpen) it.copy(selected = slot, notice = null) else it
+    }
+
+    fun setSlotReminder(messageId: String, enabled: Boolean) = updateSlots(messageId) {
+        if (it.isOpen) it.copy(hasReminder = enabled) else it
     }
 
     /**
@@ -440,6 +455,7 @@ class AIChatViewModel(
                     append("  \"place\": tỉnh/thành hoặc nhà (quê...) nơi việc diễn ra, suy từ lời người dùng và địa điểm (Cầu Rồng là \"Đà Nẵng\"). KHÔNG lấy từ [NƠI Ở CỦA NGƯỜI DÙNG], KHÔNG đoán.\n")
                     append("  \"meeting\": \"in_person\" nếu phải tới tận nơi; \"online\" chỉ khi người dùng nói online, gọi điện hay họp từ xa. Danh sách nhiều buổi học hoặc công việc thì bỏ trường này.\n")
                     append("- Trường \"important\": đặt true CHỈ khi người dùng nói rõ sự kiện đó quan trọng/cần nhắc nổi bật (ví dụ thi, họp quan trọng); mặc định false.\n")
+                    append("- Trường \"remind\" (không bắt buộc): đặt true CHỈ khi người dùng nhờ nhắc hoặc báo chuông cho việc đó. Không thì bỏ trường này và đừng nói là sẽ nhắc; người dùng tự bật chuông trên thẻ.\n")
                     append("\nQUY TẮC XÓA / SỬA / THAY THẾ / DỜI LỊCH (RẤT QUAN TRỌNG):\n")
                     append("- Bạn không trực tiếp sửa cơ sở dữ liệu, nhưng bạn ĐỀ XUẤT các sự kiện cần xóa; ứng dụng sẽ hiện thẻ xác nhận và chỉ xóa khi người dùng bấm xác nhận.\n")
                     append("- Khi người dùng muốn xóa/sửa/thay/dời lịch: hãy HIỂU NGỮ CẢNH toàn bộ cuộc trò chuyện (không dựa vào một từ khóa), rồi xác định CHÍNH XÁC những sự kiện người dùng đang nói tới trong [DANH SÁCH SỰ KIỆN CÓ THỂ THAO TÁC].\n")
@@ -580,10 +596,11 @@ class AIChatViewModel(
                 // Parse structured schedule items if present
                 val deletion = AiProposalChecker.extractDeletions(rawReplyText, refMap, allEvents)
                 val toDelete = deletion.candidates.map { it.eventId }.toSet()
+                val deletedEvents = allEvents.filter { it.id in toDelete }
                 val slots = SlotRequestParser.extract(deletion.text, today)
                 // Dời lịch: giờ cũ không còn tính là bận, nhưng cũng không gợi ý lại chính giờ đó
                 val slotRequest = slots.request?.let { r ->
-                    r.copy(exclude = r.exclude + allEvents.filter { it.id in toDelete }.map { it.startTime })
+                    r.copy(exclude = r.exclude + deletedEvents.map { it.startTime })
                 }
                 val (cleanText, parsedItems) = parseAiResponse(
                     slots.text, promptText, allowFallback = !deletion.hadBlock && !slots.hadBlock
@@ -591,13 +608,29 @@ class AIChatViewModel(
                 // Mục "thêm" đi kèm "xóa" (sửa/dời): lịch sắp xóa không tính là trùng/đụng giờ
                 val suggestedItems = AiProposalChecker.annotate(
                     // AI gửi cả hai khối cho cùng một buổi: chỉ giữ thẻ chọn giờ
-                    parsedItems.filter { slotRequest == null || !it.title.equals(slotRequest.title, ignoreCase = true) },
+                    AiProposalChecker.carryReminders(
+                        parsedItems.filter { slotRequest == null || !it.title.equals(slotRequest.title, ignoreCase = true) }, deletedEvents
+                    ),
                     allEvents, toDelete, stays
                 )
                 val slotSearch = slotRequest?.let {
                     SlotFinder.find(it, allEvents.filter { ev -> ev.id !in toDelete }, stays, LocalDateTime.now())
                 }
-                val slotProposal = slotSearch?.best?.let { SlotProposal(slotRequest, slotSearch.options, it) }
+                val slotProposal = slotSearch?.best?.let { best ->
+                    // Chuông: người dùng nhờ nhắc, đã bật trên thẻ trước của cùng buổi này, hoặc đã đặt ở lịch đang dời
+                    val previous = _messages.value.mapNotNull { it.slotProposal }
+                        .lastOrNull { it.isOpen && it.request.title.equals(slotRequest.title, ignoreCase = true) }
+                    val proposal = SlotProposal(
+                        slotRequest, slotSearch.options, best,
+                        hasReminder = slotRequest.remind || previous?.hasReminder == true,
+                        reminderOffsetMins = previous?.reminderOffsetMins ?: DEFAULT_REMINDER_OFFSET_MINS,
+                        isImportant = previous?.isImportant == true
+                    )
+                    val moved = AiProposalChecker.carryReminders(listOf(proposal.toScheduleItem(best)), deletedEvents).single()
+                    proposal.copy(
+                        hasReminder = moved.hasReminder, reminderOffsetMins = moved.reminderOffsetMins, isImportant = moved.isImportant
+                    )
+                }
                 val slotNote = slots.note ?: slotSearch?.emptyReason
                 val intro = when {
                     slots.text.isNotBlank() || !slots.hadBlock -> cleanText
@@ -798,6 +831,7 @@ class AIChatViewModel(
                             categoryType = category,
                             reminderNote = reminderNote,
                             isImportant = important,
+                            hasReminder = important || obj.optBoolean("remind", false),
                             isSelected = true,
                             isAdded = false,
                             place = place,

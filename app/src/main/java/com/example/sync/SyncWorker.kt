@@ -29,14 +29,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
 /**
  * Khi nào đồng bộ (doc 14 mục 4.4): định kỳ 15 phút khi có mạng; vài giây sau mỗi lần người dùng ghi
- * (gộp nhiều lần ghi liên tiếp); khi mở app. Chưa có token thì worker tự bỏ qua.
+ * (gộp nhiều lần ghi liên tiếp); khi mở app. Trong lúc app đang hiện thì [LiveSync] lo thêm; máy nằm yên lâu thì [SyncAlarmReceiver] lo. Chưa có token thì worker tự bỏ qua.
  */
 object SyncScheduler {
     private const val TAG = "CalendarSync"
     private const val PERIODIC_WORK = "calendar_sync_periodic"
     private const val NOW_WORK = "calendar_sync_now"
     private const val AFTER_WRITE_WORK = "calendar_sync_after_write"
-    const val AFTER_WRITE_DELAY_SECONDS = 5L
+    const val AFTER_WRITE_DELAY_SECONDS = 2L
 
     private val networkConstraint = Constraints.Builder()
         .setRequiredNetworkType(NetworkType.CONNECTED)

@@ -29,6 +29,28 @@ object AiProposalChecker {
     private val deletePattern =
         Pattern.compile("(?:```)?\\s*delete_json\\s*(\\[[^\\]]*\\])\\s*(?:```)?", Pattern.CASE_INSENSITIVE)
 
+    /**
+     * Dời/sửa lịch = xoá lịch cũ + thêm lịch mới. Mang chuông người dùng đã đặt ở lịch cũ ([deleted]) sang mục mới, không
+     * thì dời lịch thi xong là mất chuông. Ghép theo tên; chỉ có một cái xoá và một cái thêm thì coi là cùng một việc.
+     */
+    fun carryReminders(items: List<AISuggestedScheduleItem>, deleted: List<Event>): List<AISuggestedScheduleItem> {
+        fun key(title: String) = title.trim().lowercase()
+        val oldByTitle = deleted.sortedBy { it.startTime }.groupBy { key(it.title) }
+        val seen = mutableMapOf<String, Int>()
+        return items.map { item ->
+            val key = key(item.title)
+            val index = seen.merge(key, 1, Int::plus)!! - 1
+            val sameTitle = oldByTitle[key].orEmpty()
+            val old = sameTitle.getOrNull(index) ?: sameTitle.lastOrNull()
+                ?: deleted.singleOrNull()?.takeIf { items.size == 1 }
+            if (old == null || !old.hasReminder) item
+            else item.copy(
+                hasReminder = true, reminderOffsetMins = old.reminderTimeOffsetMins,
+                isImportant = item.isImportant || old.isImportant
+            )
+        }
+    }
+
     /** Đọc đề xuất xóa của AI (mã ngắn E1, E2...) và đối chiếu với lịch thật qua [refMap]. */
     fun extractDeletions(rawText: String, refMap: Map<String, String>, allEvents: List<Event>): DeletionResult {
         val m = deletePattern.matcher(rawText)

@@ -49,6 +49,11 @@
             android:name=".util.NotificationReceiver"
             android:exported="false" />
 
+        <!-- Kéo lịch mới về 15 phút một lần khi app đóng, kể cả khi máy nằm yên (Doze) -->
+        <receiver
+            android:name=".sync.SyncAlarmReceiver"
+            android:exported="false" />
+
         <!-- Màn quét QR của ZXing mặc định khoá ngang (sensorLandscape): ép đứng dọc như app quét QR thông thường -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"

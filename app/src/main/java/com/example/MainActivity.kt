@@ -18,7 +18,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.navigation.AppNavigation
 import com.example.ui.theme.MyScheduleTheme
@@ -26,6 +29,8 @@ import com.example.util.ThemeMode
 import com.example.util.WeatherHelper
 import com.example.viewmodel.ScheduleViewModel
 import com.example.viewmodel.ScheduleViewModelFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private var navigateToExtra by androidx.compose.runtime.mutableStateOf<String?>(null)
@@ -35,6 +40,10 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     handleIntent(intent)
+    // App đang hiện thì tự đồng bộ liên tục; rời màn hình thì dừng, quay lại thì chạy tiếp
+    lifecycleScope.launch(Dispatchers.IO) {
+      repeatOnLifecycle(Lifecycle.State.STARTED) { (application as MyApplication).liveSync.run() }
+    }
     enableEdgeToEdge()
     setContent {
       val repository = (applicationContext as MyApplication).repository
@@ -103,6 +112,12 @@ class MainActivity : ComponentActivity() {
   override fun onStart() {
     super.onStart()
     com.example.sync.SyncScheduler.requestSync(this)
+  }
+
+  /** Rời app: vòng tự đồng bộ 15 giây dừng, từ đây báo thức 15 phút lo tiếp. */
+  override fun onStop() {
+    super.onStop()
+    com.example.sync.SyncAlarmReceiver.schedule(this)
   }
 
   override fun onNewIntent(intent: android.content.Intent) {

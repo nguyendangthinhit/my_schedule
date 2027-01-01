@@ -33,6 +33,7 @@ class SyncEngineTest {
     private lateinit var state: InMemorySyncStateStore
     private lateinit var engine: SyncEngine
     private var dataChangedCalls = 0
+    private var newEventIds = emptySet<String>()
     private val dao get() = db.syncDao()
 
     @Before
@@ -45,7 +46,7 @@ class SyncEngineTest {
         engine = SyncEngine(
             db = db, credentials = credentials, state = state,
             apiFactory = { SyncApi.create(it, requireHttps = false) },
-            onDataChanged = { dataChangedCalls++ }
+            onDataChanged = { dataChangedCalls++; newEventIds = it }
         )
     }
 
@@ -170,7 +171,7 @@ class SyncEngineTest {
     }
 
     @Test
-    fun pull_newAgentEvent_insertedWithReminderOn_pagesFollowed_cursorSaved() = runBlocking {
+    fun pull_newAgentEvent_inserted_pagesFollowed_cursorSaved() = runBlocking {
         fake.pullPages["boards" to null] = FakeCalendarAgentServer.PullPage(
             listOf(BoardSample.row), next = "b-cur"
         )
@@ -187,7 +188,7 @@ class SyncEngineTest {
         assertEquals("2026-12-21", e1.startDate)
         assertEquals("gmail", e1.source)
         assertEquals("msg-e1", e1.externalId)
-        assertTrue("sự kiện agent tạo phải có chuông", e1.hasReminder)
+        assertTrue("sự kiện quan trọng phải có chuông", e1.hasReminder)
         assertFalse(e1.dirty)
         assertNotNull(dao.event("e2"))
         assertEquals("p2", state.cursors["events"])
@@ -210,7 +211,7 @@ class SyncEngineTest {
         dao.upsertEvent(event("clean", 100, dirty = false).copy(repeatRule = "WEEKLY", hasReminder = false))
         fake.onPush = { _, _ -> mapOf("id" to "x", "status" to "applied") } // không khớp dòng nào: giữ dirty
         fake.pullPages["events" to null] = FakeCalendarAgentServer.PullPage(
-            listOf(serverEvent("dirtyNewer", 400), serverEvent("clean", 200, title = "Đổi giờ")), next = "c"
+            listOf(serverEvent("dirtyNewer", 400), serverEvent("clean", 200, title = "Đổi giờ") + ("is_important" to false)), next = "c"
         )
 
         val outcome = engine.sync() as SyncOutcome.Success
@@ -220,6 +221,50 @@ class SyncEngineTest {
         assertEquals("Đổi giờ", clean.title)
         assertEquals("WEEKLY", clean.repeatRule)
         assertFalse(clean.hasReminder)
+    }
+
+    @Test
+    fun pull_newEvent_staysSilent_unlessServerHasAReminderForIt() = runBlocking {
+        dao.upsertBoard(board())
+        fake.pullPages["events" to null] = FakeCalendarAgentServer.PullPage(
+            listOf("work", "exam").map { serverEvent(it, 100) + ("is_important" to false) }, next = "e"
+        )
+        fake.pullPages["reminders" to null] = FakeCalendarAgentServer.PullPage(listOf(
+            mapOf("id" to "r1", "event_id" to "exam", "remind_before_minutes" to 30, "updated_at" to 100L, "deleted_at" to null)
+        ), next = "r")
+
+        engine.sync()
+        assertFalse("đi làm, đi học... không tự kêu", dao.event("work")!!.hasReminder)
+        assertTrue("có mốc nhắc trên server thì kêu", dao.event("exam")!!.hasReminder)
+        assertEquals(setOf("work", "exam"), newEventIds)
+    }
+
+    @Test
+    fun pull_reminderRemovedOnOtherPhone_turnsBellOff_unlessAnotherIsLeft() = runBlocking {
+        dao.upsertBoard(board())
+        listOf("off", "moved").forEach { id ->
+            dao.upsertEvent(event(id, 100, dirty = false).copy(hasReminder = true))
+            dao.upsertReminder(ReminderEntity(id = "r-$id", eventId = id, remindBeforeMinutes = 15, updatedAt = 100, dirty = false))
+        }
+        fun row(id: String, event: String, minutes: Int, deletedAt: Long?) = mapOf(
+            "id" to id, "event_id" to event, "remind_before_minutes" to minutes, "updated_at" to 200L, "deleted_at" to deletedAt
+        )
+        fake.pullPages["reminders" to null] = FakeCalendarAgentServer.PullPage(
+            listOf(row("r-off", "off", 15, 200), row("r-moved", "moved", 15, 200), row("r-new", "moved", 30, null)), next = "r"
+        )
+
+        engine.sync()
+        assertFalse(dao.event("off")!!.hasReminder)
+        assertTrue("đổi mốc nhắc thì vẫn kêu", dao.event("moved")!!.hasReminder)
+    }
+
+    @Test
+    fun pull_eventMarkedImportantLater_turnsBellOn() = runBlocking {
+        dao.upsertBoard(board())
+        dao.upsertEvent(event("e1", 50, dirty = false).copy(hasReminder = false, isImportant = false))
+        fake.pullPages["events" to null] = FakeCalendarAgentServer.PullPage(listOf(serverEvent("e1", 100)), next = "e")
+        engine.sync()
+        assertTrue(dao.event("e1")!!.hasReminder)
     }
 
     @Test

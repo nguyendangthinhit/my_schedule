@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -31,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.models.MeetingSlot
 import com.example.models.SlotProposal
+import com.example.models.reminderOffsetText
 import com.example.ui.theme.greenBadgeTextColor
 import com.example.ui.theme.isDarkSurface
 import com.example.util.SlotFinder
@@ -40,6 +43,7 @@ import com.example.util.SlotFinder
 fun SlotChoiceCard(
     proposal: SlotProposal,
     onSelect: (MeetingSlot) -> Unit,
+    onReminderChange: (Boolean) -> Unit,
     onAdd: () -> Unit
 ) {
     val added = proposal.added
@@ -113,6 +117,17 @@ fun SlotChoiceCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(value = proposal.hasReminder, role = Role.Checkbox, onValueChange = onReminderChange)
+                        .padding(vertical = 6.dp)
+                        .testTag("slot_reminder")
+                ) {
+                    Checkbox(checked = proposal.hasReminder, onCheckedChange = null, modifier = Modifier.padding(end = 8.dp))
+                    Text("Nhắc trước ${reminderOffsetText(proposal.reminderOffsetMins)}", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                }
                 Button(
                     onClick = onAdd,
                     shape = RoundedCornerShape(10.dp),

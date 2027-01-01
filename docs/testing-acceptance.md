@@ -9,6 +9,9 @@
 | `data/Migration8To9Test.kt`, `data/StayRepositoryTest.kt`, `models/StayCalendarTest.kt` | Migration v8→v9; lưu/sửa/xoá nơi ở, chặn chồng giờ, cùng nơi cùng màu; cắt chặng theo ngày, câu mô tả |
 | `data/Migration9To10Test.kt`, `models/DayWeatherTest.kt`, `network/WeatherSyncRepositoryTest.kt`, `widget/WidgetWeatherTest.kt`, `ui/DayWeatherSectionTest.kt` | Migration v9→v10; tính buổi giống agent chính; lỗi mạng giữ bản cũ, thiếu số để trống; widget và khung thời tiết khi chưa có dự báo |
 | `util/SlotFinderTest.kt`, `viewmodel/SlotSuggestionFlowTest.kt`, `util/AiDateParserTest.kt` | Giờ trống theo lịch, nơi ở, lúc đổi nơi ở; luồng chat hỏi → thẻ chọn một giờ → thêm (AI giả); ngày không có năm |
+| `sync/LiveSyncTest.kt` | Tự đồng bộ khi app đang mở: chạy theo nhịp, dừng khi rời app, bỏ lượt khi mất mạng, giãn nhịp khi lỗi |
+| `sync/SyncAlarmTest.kt` | Báo thức đồng bộ 15 phút chạy được cả khi máy ngủ; sự kiện về trễ được báo ngay một lần |
+| `ui/AddEventScreenTest.kt`, `models/MergeUserEditsTest.kt` | Màn thêm/sửa: chuông mặc định tắt; thay đổi đồng bộ về lúc đang sửa không bị ghi đè, sự kiện đã bị xoá không tự thêm lại |
 | `util/PlaceWarningTest.kt` | Cảnh báo lịch AI đề xuất ở nơi người dùng không có mặt, cùng các ca với test của agent chính |
 | `data/Migration4To5Test.kt` | Migration v4→v5: thêm `is_important` mặc định 0, giữ dữ liệu |
 | `data/Migration5To6Test.kt` | Migration v5→v6: thêm `location`, `reminder_note`, `source`='app', `external_id`; giữ dữ liệu; unique (`source`,`external_id`) chặn trùng, nhiều NULL vẫn được |
@@ -73,12 +76,38 @@
 
 14f. Cảnh báo sai nơi (chưa test với AI thật): ghi nơi ở như 14b, nhắn "9h sáng 29/12 cà phê ở Cầu Rồng" (đổi sang ngày đang ở quê) → thẻ có dòng "Việc này ở Đà Nẵng, nhưng lúc đó bạn ở Quê", vẫn được tick và thêm được; cùng câu đó vào ngày ở Đà Nẵng → không báo; "họp online" → không báo; dán danh sách 35 buổi → vẫn đủ 35 thẻ. Hỏi "tuần sau mình ở đâu?" → AI trả lời đúng nơi ở. Thử cả Groq và Gemini.
 
+14g. Chuông là tuỳ chọn (chưa test trên máy): thêm tay "Đi làm" không đụng nút nhắc → không kêu; bật nhắc cho "Thi" → kêu đúng giờ. AI: dán danh sách buổi học → mọi nút chuông đều tắt; bấm chuông ở một mục rồi thêm → chỉ mục đó kêu; nhắn "9h mai họp, nhắc mình nhé" → chuông của mục đó bật sẵn. Agent thêm một việc thường → không kêu. Lịch cũ đang bật chuông vẫn kêu như trước. Nhờ AI dời một lịch đang bật nhắc 30 phút → thẻ mới có chuông bật sẵn, mốc 30 phút.
+
+14h. Tự đồng bộ (chưa test trên máy): mở app để ở màn lịch, cho agent thêm rồi sửa một việc → tự hiện trong khoảng 15 giây, không bấm gì. Thêm, sửa, xoá trong app → hỏi agent thấy đúng sau vài giây. Để app mở rồi bật chế độ máy bay → không báo lỗi; tắt đi → đồng bộ tiếp. Trong lúc đang sửa một việc, chờ hơn 15 giây → nội dung đang gõ không bị mất.
+
+14i. App đóng vẫn nhận lịch và kêu (chưa test trên máy): pin để "Không hạn chế", tắt app, tắt màn hình, để yên máy; cho agent thêm một việc có nhắc sau khoảng 1 tiếng → không mở app, chuông vẫn kêu đúng mốc. Giả lập máy ngủ sâu: `adb shell dumpsys deviceidle force-idle` (xong thì `unforce`). Thêm việc diễn ra sau 20 phút, mốc nhắc 30 phút → báo ngay khi về máy. Thử trên cả Samsung và Redmi.
+
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
 16. Nâng app từ v7 lên v8 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (119 sự kiện, 10 danh mục, 66 nhắc, 55 hoàn thành, trước và sau như nhau; thêm `ai_conversations`, `ai_chat_messages`). Bản DB trước khi cài ở scratchpad phiên.
 17. Lịch sử chat AI: chat vài câu, vuốt tắt app, mở lại → cuộc chat còn; tạo cuộc chat mới, mở lại cuộc cũ, xoá cuộc chat; hỏi lại điều đã nói hơn 10 tin trước mà AI vẫn nhớ.
 16. Cài đặt → "Đồng bộ lịch với agent" → "Kết nối (quét QR)": lần đầu xin quyền camera; quét QR của lệnh tạo token trên laptop → "Đã kết nối agent lịch", đồng bộ lần đầu chạy. Quét QR khác (ví dụ QR Zalo) → báo "không phải mã kết nối", không lưu gì. Quét QR ghép app agent → báo "Đây là mã của app agent, không phải mã đồng bộ lịch" (mới có unit test, chưa quét thật). Token đã thu hồi → báo token sai, không lưu. Chạy được trên Redmi (không có Google Play Services). Màn quét đứng dọc: user xác nhận trên Samsung 2026-12-11.
 17. "Đồng bộ ngay", "Kiểm tra kết nối", dòng trạng thái lần cuối, số dòng chờ đẩy / bị từ chối; đồng hồ máy lệch > 2 phút → cảnh báo đỏ.
+
+## 4b. Danh sách cần test khi có máy (lập 2027-01-01)
+Chi tiết từng ca ở mục 4. Xong ca nào thì đánh dấu và ghi máy, ngày.
+
+Chuẩn bị:
+- [ ] Sao lưu dữ liệu app, rồi **cài đè, không gỡ app cũ** (sao lưu Google đã tắt, gỡ là mất lịch chỉ có trên máy).
+- [ ] Mở app: lịch cũ, lịch sử chat còn đủ (Room lên v10).
+- [ ] Pin của app để "Không hạn chế"; Redmi bật thêm "Tự khởi động" (`docs/deployment.md` mục 2b).
+
+Làm được ngay:
+- [ ] 14g. Chuông là tuỳ chọn.
+- [ ] 14h. Tự đồng bộ khi app đang mở.
+- [ ] 14f. Cảnh báo sai nơi, với Groq và Gemini thật.
+- [ ] 14b, 14e. Nơi ở trên lịch và đồng bộ nơi ở.
+- [ ] 14c. Gợi ý giờ họp, với Groq và Gemini thật.
+- [ ] 14d. Thời tiết.
+- [ ] 11. Khởi động lại máy, chuông vẫn kêu (nhất là Redmi).
+
+Chờ agent chính gửi được mốc nhắc:
+- [ ] 14i. App đóng vẫn nhận lịch và kêu. Trước đó có thể thử bằng cách bật nhắc cho sự kiện trên một máy khác cùng đồng bộ.
 
 ## 5. Môi trường và dữ liệu test
 - Emulator `emulator-5554`, thiết bị thật qua adb (cách chuẩn bị và lệnh: `docs/deployment.md` mục 2).

@@ -36,22 +36,22 @@ internal object SyncRowMappers {
     )
 
     /**
-     * Sự kiện mới kéo về chưa có cột `has_reminder` (hoãn khỏi đích, công cụ MCP không có mốc nhắc):
-     * bật chuông mặc định cho sự kiện chưa hoàn thành, để sự kiện agent tạo vẫn kêu (doc 14 mục 10 ca 3).
+     * Sự kiện mới kéo về không tự bật chuông (user chốt 2027-01-01, thay D-24): `has_reminder` không có trên server.
+     * Chuông chỉ bật khi sự kiện được đánh dấu quan trọng, hoặc có mốc nhắc kéo về sau đó (`SyncDao.enableEventReminder`).
      */
     fun eventFromRow(r: SyncRow, local: EventEntity?): EventEntity {
         val isCompleted = r.bool("is_completed", false)
         val deletedAt = r.longOrNull("deleted_at")
-        val base = local ?: EventEntity(
-            title = "", boardId = "", startDate = "",
-            hasReminder = !isCompleted && deletedAt == null
-        )
+        val isImportant = r.bool("is_important", false)
+        val base = local ?: EventEntity(title = "", boardId = "", startDate = "")
+        val becameImportant = isImportant && !base.isImportant
         return base.copy(
             id = r.str("id"), title = r.str("title"), startDate = r.str("date"), boardId = r.str("board_id"),
             startTime = r.strOrNull("start_time"), endTime = r.strOrNull("end_time"),
             location = r.strOrNull("location"), reminderNote = r.strOrNull("reminder_note"),
             description = r.strOrNull("description"), isCompleted = isCompleted,
-            isAllDay = r.bool("is_all_day", false), isImportant = r.bool("is_important", false),
+            isAllDay = r.bool("is_all_day", false), isImportant = isImportant,
+            hasReminder = base.hasReminder || becameImportant,
             createdAt = r.longOrNull("created_at") ?: base.createdAt,
             source = r.strOrNull("source") ?: base.source, externalId = r.strOrNull("external_id"),
             updatedAt = r.long("updated_at"), deletedAt = deletedAt, dirty = false

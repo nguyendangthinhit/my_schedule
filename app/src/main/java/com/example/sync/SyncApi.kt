@@ -64,15 +64,21 @@ interface SyncApi {
         const val PUSH_BATCH_SIZE = 100
         const val PULL_PAGE_SIZE = 200
 
+        /** Dùng chung kết nối giữa các lần đồng bộ: app đang mở thì đồng bộ vài giây một lần. */
+        private val baseClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+        }
+
         /**
          * Tạo client có token. Chỉ HTTPS (doc 14 mục 8.2); `requireHttps = false` chỉ dùng cho test với server giả.
          * Không gắn log BODY: nội dung lịch và token không được ra Logcat.
          */
         fun create(credentials: SyncCredentials, requireHttps: Boolean = true): SyncApi {
             require(!requireHttps || credentials.baseUrl.startsWith("https://")) { "Agent lịch phải dùng HTTPS" }
-            val client = OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(60, TimeUnit.SECONDS)
+            val client = baseClient.newBuilder()
                 .addInterceptor { chain ->
                     chain.proceed(
                         chain.request().newBuilder()

@@ -12,6 +12,8 @@ import com.example.data.EventRepository
 import com.example.data.StayRepository
 import com.example.sync.DataStoreSyncStateStore
 import com.example.sync.KeystoreSyncCredentialsStore
+import com.example.sync.LiveSync
+import com.example.sync.SyncAlarmReceiver
 import com.example.sync.SyncApi
 import com.example.sync.SyncConnection
 import com.example.sync.SyncEngine
@@ -38,9 +40,10 @@ class MyApplication : Application() {
             credentials = syncCredentials,
             state = syncState,
             apiFactory = { SyncApi.create(it) },
-            onDataChanged = { NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this, repository) }
+            onDataChanged = { newEventIds -> NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this, repository, newEventIds) }
         )
     }
+    internal val liveSync by lazy { LiveSync(isOnline = { LiveSync.isOnline(this) }, sync = { syncEngine.sync() }) }
     val syncConnection by lazy {
         SyncConnection(syncEngine, syncCredentials, syncState, apiFactory = { SyncApi.create(it) })
     }
@@ -72,5 +75,7 @@ class MyApplication : Application() {
             NotificationHelper.rescheduleAllAlarmsAndRefreshWidgets(this@MyApplication, repository)
         }
         SyncScheduler.schedulePeriodic(this)
+        // Tiến trình vừa khởi động (kể cả sau khi bật lại máy hoặc cập nhật app): báo thức cũ có thể đã mất
+        SyncAlarmReceiver.schedule(this)
     }
 }

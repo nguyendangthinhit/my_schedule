@@ -390,12 +390,16 @@ fun AIScreen(
                         onToggleItemSelection = { itemId ->
                             aiViewModel.toggleItemSelection(message.id, itemId)
                         },
+                        onToggleItemReminder = { itemId ->
+                            aiViewModel.toggleItemReminder(message.id, itemId)
+                        },
                         onToggleSelectAll = { selectAll ->
                             aiViewModel.toggleSelectAll(message.id, selectAll)
                         },
                         onConfirmDeletion = { aiViewModel.confirmDeletion(message.id) },
                         onCancelDeletion = { aiViewModel.cancelDeletion(message.id) },
                         onSelectSlot = { aiViewModel.selectSlot(message.id, it) },
+                        onSlotReminderChange = { aiViewModel.setSlotReminder(message.id, it) },
                         onAddSlot = {
                             if (scheduleViewModel != null) {
                                 aiViewModel.takeSlot(message.id, allEvents)?.let { item ->
@@ -1044,11 +1048,13 @@ fun ChatMessageItem(
     onCopyText: (String) -> Unit,
     onRetry: () -> Unit,
     onToggleItemSelection: (String) -> Unit,
+    onToggleItemReminder: (String) -> Unit,
     onToggleSelectAll: (Boolean) -> Unit,
     onAddSelectedToSchedule: (List<AISuggestedScheduleItem>) -> Unit,
     onConfirmDeletion: () -> Unit = {},
     onCancelDeletion: () -> Unit = {},
     onSelectSlot: (MeetingSlot) -> Unit = {},
+    onSlotReminderChange: (Boolean) -> Unit = {},
     onAddSlot: () -> Unit = {}
 ) {
     val isUser = message.role == MessageRole.USER
@@ -1137,7 +1143,12 @@ fun ChatMessageItem(
 
             if (!isUser && message.slotProposal != null) {
                 Spacer(modifier = Modifier.height(10.dp))
-                SlotChoiceCard(proposal = message.slotProposal, onSelect = onSelectSlot, onAdd = onAddSlot)
+                SlotChoiceCard(
+                    proposal = message.slotProposal,
+                    onSelect = onSelectSlot,
+                    onReminderChange = onSlotReminderChange,
+                    onAdd = onAddSlot
+                )
             }
 
             // Actionable Suggestions Card if AI provided structured schedule items
@@ -1146,6 +1157,7 @@ fun ChatMessageItem(
                 AISuggestedScheduleCard(
                     suggestedItems = message.suggestedItems,
                     onToggleItem = onToggleItemSelection,
+                    onToggleReminder = onToggleItemReminder,
                     onToggleSelectAll = onToggleSelectAll,
                     onAddSelected = onAddSelectedToSchedule
                 )
@@ -1287,6 +1299,7 @@ fun AIDeletionConfirmCard(
 fun AISuggestedScheduleCard(
     suggestedItems: List<AISuggestedScheduleItem>,
     onToggleItem: (String) -> Unit,
+    onToggleReminder: (String) -> Unit,
     onToggleSelectAll: (Boolean) -> Unit,
     onAddSelected: (List<AISuggestedScheduleItem>) -> Unit
 ) {
@@ -1340,7 +1353,7 @@ fun AISuggestedScheduleCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "${suggestedItems.size} mục • Tích chọn để AI tự điền vào lịch",
+                            text = "${suggestedItems.size} mục • Tích để thêm, bấm chuông nếu cần nhắc",
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1372,7 +1385,8 @@ fun AISuggestedScheduleCard(
                 suggestedItems.forEach { item ->
                     SuggestedScheduleItemRow(
                         item = item,
-                        onToggle = { onToggleItem(item.id) }
+                        onToggle = { onToggleItem(item.id) },
+                        onToggleReminder = { onToggleReminder(item.id) }
                     )
                 }
             }
@@ -1444,7 +1458,8 @@ fun AISuggestedScheduleCard(
 @Composable
 fun SuggestedScheduleItemRow(
     item: AISuggestedScheduleItem,
-    onToggle: () -> Unit
+    onToggle: () -> Unit,
+    onToggleReminder: () -> Unit
 ) {
     val categoryBadge = when (item.categoryType.uppercase()) {
         "STUDY" -> Triple("Học tập", Color(0xFF10B981), Color(0xFFECFDF5))
@@ -1596,6 +1611,19 @@ fun SuggestedScheduleItemRow(
                         modifier = Modifier.testTag("ai_item_warning")
                     )
                 }
+            }
+
+            IconToggleButton(
+                checked = item.hasReminder,
+                onCheckedChange = { onToggleReminder() },
+                enabled = !item.isAdded,
+                modifier = Modifier.size(40.dp).testTag("ai_item_reminder")
+            ) {
+                Icon(
+                    if (item.hasReminder) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                    contentDescription = if (item.hasReminder) "Nhắc trước ${com.example.models.reminderOffsetText(item.reminderOffsetMins)}" else "Không nhắc",
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }

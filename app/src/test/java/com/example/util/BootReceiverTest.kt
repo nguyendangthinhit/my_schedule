@@ -60,11 +60,15 @@ class BootReceiverTest {
         NotificationHelper.cancelEventReminder(app, eventId)
         val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val shadow = shadowOf(alarmManager)
-        assertNull("Chuông phải đã bị xóa", shadow.nextScheduledAlarm)
+        // Bỏ qua báo thức đồng bộ 15 phút, chỉ xét chuông của sự kiện
+        fun reminderAlarm() = shadow.scheduledAlarms.firstOrNull {
+            shadowOf(it.operation).savedIntent.component?.className == NotificationReceiver::class.java.name
+        }
+        assertNull("Chuông phải đã bị xóa", reminderAlarm())
 
         BootReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
 
-        val armed = waitFor { shadow.nextScheduledAlarm }
+        val armed = waitFor { reminderAlarm() }
         assertNotNull("Sau BOOT_COMPLETED chuông phải được đặt lại", armed)
         assertTrue(armed!!.triggerAtMs > System.currentTimeMillis())
     }

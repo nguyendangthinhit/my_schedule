@@ -201,7 +201,7 @@ fun AIWeeklyReviewScreen(
                                         startTime = LocalDateTime.of(nextMonday, LocalTime.of(8, 0)),
                                         endTime = LocalDateTime.of(nextMonday, LocalTime.of(9, 0)),
                                         isCompleted = false,
-                                        hasReminder = true
+                                        hasReminder = false // người dùng tự bật nếu cần nhắc
                                     )
                                     scheduleViewModel.addEvent(newEvent)
                                     reviewViewModel.markGoalAdded(goal.id)

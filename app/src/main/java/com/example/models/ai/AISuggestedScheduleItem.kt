@@ -1,5 +1,6 @@
 package com.example.models.ai
 
+import com.example.models.DEFAULT_REMINDER_OFFSET_MINS
 import com.example.models.Event
 import com.example.models.EventCategory
 import java.time.LocalDate
@@ -16,6 +17,9 @@ data class AISuggestedScheduleItem(
     val categoryType: String = "WORK", // WORK, STUDY, PLAY, MEETING
     val reminderNote: String = "",
     val isImportant: Boolean = false,
+    /** Có chuông nhắc. Mặc định không: chỉ bật khi người dùng nhờ nhắc hoặc tự bật trên thẻ. */
+    val hasReminder: Boolean = false,
+    val reminderOffsetMins: Int = DEFAULT_REMINDER_OFFSET_MINS,
     val isSelected: Boolean = true,
     val isAdded: Boolean = false,
     /** Tỉnh/thành hoặc nhà nơi việc diễn ra, trống nếu không rõ. Chỉ để đối chiếu nơi ở, không lưu vào lịch. */
@@ -52,9 +56,9 @@ data class AISuggestedScheduleItem(
             category = matchedCategory,
             isCompleted = false,
             reminderNote = if (reminderNote.isNotBlank()) reminderNote else "Lên lịch tự động bởi My Schedule AI",
-            hasReminder = true,
-            reminderTimeOffsetMins = 15,
-            isImportant = isImportant
+            hasReminder = hasReminder,
+            reminderTimeOffsetMins = reminderOffsetMins,
+            isImportant = isImportant && hasReminder // sự kiện quan trọng chỉ có tác dụng khi có chuông
         )
     }
 }

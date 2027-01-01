@@ -90,7 +90,7 @@ fun MainScreen(
                 context = context,
                 id = 1001,
                 title = "🔔 Đã bật thông báo sự kiện",
-                message = "Bạn sẽ nhận được thông báo kèm âm thanh nhắc nhở trước khi diễn ra sự kiện.",
+                message = "Những sự kiện bạn bật nhắc sẽ có thông báo kèm âm thanh trước giờ diễn ra.",
                 isTest = true
             )
         } else {
@@ -233,7 +233,7 @@ fun MainScreen(
                                     context = context,
                                     id = 1001,
                                     title = "🔔 Đã bật thông báo sự kiện",
-                                    message = "Bạn sẽ nhận được thông báo kèm âm thanh nhắc nhở trước khi diễn ra sự kiện.",
+                                    message = "Những sự kiện bạn bật nhắc sẽ có thông báo kèm âm thanh trước giờ diễn ra.",
                                     isTest = true
                                 )
                                 showPermissionDialog = false
@@ -248,7 +248,7 @@ fun MainScreen(
                                 context = context,
                                 id = 1001,
                                 title = "🔔 Đã bật thông báo sự kiện",
-                                message = "Bạn sẽ nhận được thông báo kèm âm thanh nhắc nhở trước khi diễn ra sự kiện.",
+                                message = "Những sự kiện bạn bật nhắc sẽ có thông báo kèm âm thanh trước giờ diễn ra.",
                                 isTest = true
                             )
                             showPermissionDialog = false

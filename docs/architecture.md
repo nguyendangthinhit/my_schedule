@@ -63,7 +63,7 @@ sync/SyncEngine (WorkManager) ── HTTPS /sync/v1 ──> agent lịch ──>
 |---|---|---|
 | Schema sẵn sàng sync (UUID, `updated_at`, `deleted_at`, `dirty`, tên cột theo doc 13) | Đã có (Room v7) | |
 | Xóa mềm qua Repository | Đã có (`EventRepository.deleteEventById`) | |
-| Đồng bộ với agent lịch (doc 14) | Code app có (`sync/`): push/pull, con trỏ, xung đột, token Keystore, WorkManager 15 phút. Kết nối bằng quét QR trong Cài đặt. Agent lịch đã có code nhưng chưa deploy nên chưa chạy thật | Sync hai chiều qua API agent lịch, không nối thẳng Supabase (D-08) |
+| Đồng bộ với agent lịch (doc 14) | Code app có (`sync/`): push/pull, con trỏ, xung đột, token Keystore; tự chạy sau khi ghi 2 giây, 15 giây một lần khi app đang mở, 15 phút một lần khi app đóng (WorkManager). Kết nối bằng quét QR trong Cài đặt. Agent lịch đã chạy từ 2026-12-28 | Sync hai chiều qua API agent lịch, không nối thẳng Supabase (D-08) |
 | Phiên bản web, agent | Chưa có | Ý tưởng trong `note.txt` |
 | Sự kiện quan trọng nổi toàn màn hình | Đã có (2026-11-20, user test tay đạt 2026-11-21): cờ `is_important`, kênh thông báo `schedule_event_channel_important`, `util/ImportantEventActivity.kt` | |
 

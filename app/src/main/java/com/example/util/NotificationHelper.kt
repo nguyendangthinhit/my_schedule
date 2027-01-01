@@ -256,7 +256,8 @@ object NotificationHelper {
         note: String,
         startTime: LocalDateTime,
         offsetMinutes: Int,
-        isImportant: Boolean = false
+        isImportant: Boolean = false,
+        ringNowIfMissed: Boolean = false
     ) {
         if (!isNotificationsEnabled(context)) return
 
@@ -265,7 +266,10 @@ object NotificationHelper {
         val epochMillis = reminderTime.atZone(DateUtils.EVENT_ZONE).toInstant().toEpochMilli()
         val nowMillis = System.currentTimeMillis()
 
-        if (epochMillis <= nowMillis) {
+        // Sự kiện về máy trễ, mốc nhắc đã lỡ nhưng chưa tới giờ: báo ngay, còn hơn không báo
+        val startMillis = startTime.atZone(DateUtils.EVENT_ZONE).toInstant().toEpochMilli()
+        val ringNow = ringNowIfMissed && epochMillis <= nowMillis && nowMillis < startMillis
+        if (epochMillis <= nowMillis && !ringNow) {
             // Mốc nhắc đã qua; sự kiện vừa bị dời thì chuông ở giờ cũ vẫn còn, phải huỷ
             cancelEventReminder(context, eventId)
             return
@@ -290,6 +294,11 @@ object NotificationHelper {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+
+        if (ringNow) {
+            pendingIntent.send()
+            return
+        }
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -324,14 +333,16 @@ object NotificationHelper {
      */
     suspend fun rescheduleAllAlarmsAndRefreshWidgets(
         context: Context,
-        repository: EventRepository
-    ) = rescheduleLock.withLock { rescheduleAll(context, repository) }
+        repository: EventRepository,
+        newEventIds: Set<String> = emptySet()
+    ) = rescheduleLock.withLock { rescheduleAll(context, repository, newEventIds) }
 
     private val rescheduleLock = Mutex()
 
     private suspend fun rescheduleAll(
         context: Context,
-        repository: EventRepository
+        repository: EventRepository,
+        newEventIds: Set<String>
     ) = withContext(Dispatchers.IO) {
         // 1. Cancel alarms of events that are deleted, completed or no longer have a reminder
         val silentEventIds = try {
@@ -373,7 +384,8 @@ object NotificationHelper {
                     note = event.reminderNote?.takeIf { it.isNotBlank() } ?: event.description ?: "",
                     startTime = startTime,
                     offsetMinutes = offsetMinutes,
-                    isImportant = event.isImportant
+                    isImportant = event.isImportant,
+                    ringNowIfMissed = event.id in newEventIds
                 )
             }
         }

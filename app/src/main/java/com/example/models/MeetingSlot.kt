@@ -28,7 +28,9 @@ data class SlotRequest(
     /** Các giờ đã gợi ý mà người dùng không chọn. */
     val exclude: List<LocalDateTime> = emptyList(),
     val categoryType: String = "MEETING",
-    val note: String = ""
+    val note: String = "",
+    /** Người dùng nhờ nhắc buổi này. */
+    val remind: Boolean = false
 )
 
 data class MeetingSlot(
@@ -67,7 +69,11 @@ data class SlotProposal(
     /** Câu báo khi giờ đang chọn không còn dùng được. */
     val notice: String? = null,
     /** Đã có thẻ mới hơn cho cùng buổi này: khoá thẻ cũ để không thêm hai lần. */
-    val replaced: Boolean = false
+    val replaced: Boolean = false,
+    /** Người dùng bật chuông nhắc cho giờ sẽ thêm. */
+    val hasReminder: Boolean = false,
+    val reminderOffsetMins: Int = DEFAULT_REMINDER_OFFSET_MINS,
+    val isImportant: Boolean = false
 ) {
     val isOpen: Boolean get() = added == null && !replaced
 
@@ -77,7 +83,10 @@ data class SlotProposal(
         startTime = slot.start.toLocalTime(),
         endTime = slot.end.toLocalTime(),
         categoryType = request.categoryType,
-        reminderNote = listOf(whereText, request.note).filter { it.isNotBlank() }.joinToString(" · ")
+        reminderNote = listOf(whereText, request.note).filter { it.isNotBlank() }.joinToString(" · "),
+        hasReminder = hasReminder,
+        reminderOffsetMins = reminderOffsetMins,
+        isImportant = isImportant
     )
 
     val whereText: String

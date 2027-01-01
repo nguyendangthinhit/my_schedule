@@ -49,7 +49,7 @@ internal fun syncTables(dao: SyncDao): List<SyncTable<*>> = listOf(
         findLocal = dao::reminder, fromRow = SyncRowMappers::reminderFromRow,
         upsert = dao::upsertReminder, markClean = dao::markReminderClean,
         parentExists = { dao.event(it.str("event_id")) != null },
-        afterApply = { if (it.deletedAt == null) dao.enableEventReminder(it.eventId) }
+        afterApply = { if (it.deletedAt == null) dao.enableEventReminder(it.eventId) else dao.disableEventReminderIfNoneLeft(it.eventId) }
     ),
     SyncTable<EventCompletionEntity>(
         name = "event_completions", pending = dao::pendingCompletions, toRow = SyncRowMappers::completionToRow,

@@ -172,3 +172,33 @@ fun sourceLabelOf(source: String): String? = when (source.trim().lowercase()) {
     "google_chat", "googlechat" -> "Google Chat"
     else -> source.trim().replaceFirstChar { it.uppercase() }
 }
+
+/** Ví dụ "15 phút", "1 giờ", "1 ngày". */
+fun reminderOffsetText(minutes: Int): String = when {
+    minutes >= 1440 && minutes % 1440 == 0 -> "${minutes / 1440} ngày"
+    minutes >= 60 && minutes % 60 == 0 -> "${minutes / 60} giờ"
+    else -> "$minutes phút"
+}
+
+/**
+ * Áp những gì người dùng đã đổi trên màn sửa ([opened] lúc mở, [edited] lúc bấm lưu) lên bản hiện tại [current], để
+ * thay đổi vừa đồng bộ về trong lúc đang sửa không bị ghi đè bằng giá trị cũ. Giờ bắt đầu và kết thúc đi cùng nhau;
+ * chuông, mốc nhắc và cờ quan trọng cũng vậy.
+ */
+fun mergeUserEdits(opened: Event, edited: Event, current: Event): Event {
+    fun <T> pick(field: (Event) -> T): T = field(if (field(edited) != field(opened)) edited else current)
+    val time = pick { it.startTime to it.endTime }
+    // Cờ quan trọng chỉ có nghĩa khi bật nhắc, màn sửa cũng lưu theo luật này
+    val bell = pick { Triple(it.hasReminder, it.reminderTimeOffsetMins, it.isImportant && it.hasReminder) }
+    val bellChanged = bell != Triple(current.hasReminder, current.reminderTimeOffsetMins, current.isImportant && current.hasReminder)
+    return current.copy(
+        title = pick { it.title },
+        startTime = time.first,
+        endTime = time.second,
+        category = pick { it.category },
+        reminderNote = pick { it.reminderNote },
+        hasReminder = bell.first,
+        reminderTimeOffsetMins = bell.second,
+        isImportant = if (bellChanged) bell.third else current.isImportant
+    )
+}

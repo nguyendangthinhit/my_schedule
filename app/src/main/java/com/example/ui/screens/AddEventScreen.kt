@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.models.Event
 import com.example.models.EventCategory
+import com.example.models.mergeUserEdits
 import com.example.ui.theme.getThemedBgColor
 import com.example.ui.theme.getThemedBorderColor
 import com.example.util.DateUtils
@@ -52,8 +53,11 @@ fun AddEventScreen(
     val categories by viewModel.categories.collectAsState()
     val allEvents by viewModel.events.collectAsState()
 
-    val existingEvent = remember(eventId, allEvents) {
-        allEvents.find { it.id == eventId }
+    // Chụp sự kiện MỘT lần khi mở: đồng bộ chạy trong lúc đang sửa không được làm các ô nhảy về giá trị khác.
+    // Mở thẳng từ widget thì danh sách có thể chưa nạp xong, khi đó chụp ngay khi có.
+    var existingEvent by remember(eventId) { mutableStateOf(allEvents.find { it.id == eventId }) }
+    LaunchedEffect(eventId, allEvents) {
+        if (existingEvent == null && eventId != null) existingEvent = allEvents.find { it.id == eventId }
     }
 
     var eventDate by remember(existingEvent, selectedDateFromVm) { mutableStateOf(existingEvent?.date ?: selectedDateFromVm) }
@@ -63,19 +67,21 @@ fun AddEventScreen(
             eventDate = selectedDateFromVm
         }
     }
-    var title by remember { mutableStateOf(existingEvent?.title ?: "") }
-    var note by remember { mutableStateOf(existingEvent?.reminderNote ?: "") }
-    var selectedCategory by remember(categories, existingEvent) {
-        val initial = existingEvent?.category ?: categories.firstOrNull { !it.isLocked } ?: EventCategory.WORK
-        mutableStateOf(if (initial.isLocked) categories.firstOrNull { !it.isLocked } ?: EventCategory.WORK else initial)
-    }
-    var startHour by remember { mutableIntStateOf(existingEvent?.startTime?.hour ?: 9) }
-    var startMinute by remember { mutableIntStateOf(existingEvent?.startTime?.minute ?: 0) }
-    var endHour by remember { mutableIntStateOf(existingEvent?.endTime?.hour ?: 10) }
-    var endMinute by remember { mutableIntStateOf(existingEvent?.endTime?.minute ?: 30) }
-    var hasReminder by remember { mutableStateOf(existingEvent?.hasReminder ?: true) }
-    var reminderOffsetMins by remember { mutableIntStateOf(existingEvent?.reminderTimeOffsetMins ?: 15) }
-    var isImportant by remember { mutableStateOf(existingEvent?.isImportant ?: false) }
+    var title by remember(existingEvent) { mutableStateOf(existingEvent?.title ?: "") }
+    var note by remember(existingEvent) { mutableStateOf(existingEvent?.reminderNote ?: "") }
+    // Danh mục người dùng bấm chọn được giữ, kể cả khi danh sách danh mục đổi vì đồng bộ
+    var pickedCategory by remember(eventId) { mutableStateOf<EventCategory?>(null) }
+    val selectedCategory = pickedCategory
+        ?: existingEvent?.category?.takeIf { !it.isLocked }
+        ?: categories.firstOrNull { !it.isLocked }
+        ?: EventCategory.WORK
+    var startHour by remember(existingEvent) { mutableIntStateOf(existingEvent?.startTime?.hour ?: 9) }
+    var startMinute by remember(existingEvent) { mutableIntStateOf(existingEvent?.startTime?.minute ?: 0) }
+    var endHour by remember(existingEvent) { mutableIntStateOf(existingEvent?.endTime?.hour ?: 10) }
+    var endMinute by remember(existingEvent) { mutableIntStateOf(existingEvent?.endTime?.minute ?: 30) }
+    var hasReminder by remember(existingEvent) { mutableStateOf(existingEvent?.hasReminder ?: false) }
+    var reminderOffsetMins by remember(existingEvent) { mutableIntStateOf(existingEvent?.reminderTimeOffsetMins ?: 15) }
+    var isImportant by remember(existingEvent) { mutableStateOf(existingEvent?.isImportant ?: false) }
     var titleError by remember { mutableStateOf(false) }
 
     // 7 days of week repeater
@@ -216,13 +222,24 @@ fun AddEventScreen(
             return
         }
 
-        if (eventId != null && existingEvent != null) {
+        if (eventId != null) {
+            val opened = existingEvent
+            val current = allEvents.find { it.id == eventId }
+            if (opened == null || current == null) {
+                // Không tự thêm thành sự kiện mới: người khác vừa xoá nó
+                Toast.makeText(
+                    context,
+                    if (opened == null) "Chưa tải xong sự kiện, bạn thử lại nhé" else "Sự kiện này vừa bị xoá ở nơi khác nên không lưu được",
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
             val startTime = eventDate.atTime(startHour, startMinute)
             var endTime = eventDate.atTime(endHour, endMinute)
             if (!endTime.isAfter(startTime)) {
                 endTime = startTime.plusHours(1)
             }
-            val updatedEvent = existingEvent.copy(
+            val edited = opened.copy(
                 title = title.trim(),
                 startTime = startTime,
                 endTime = endTime,
@@ -232,7 +249,7 @@ fun AddEventScreen(
                 reminderTimeOffsetMins = reminderOffsetMins,
                 isImportant = isImportant && hasReminder
             )
-            viewModel.updateEvent(updatedEvent, context)
+            viewModel.updateEvent(mergeUserEdits(opened, edited, current), context)
             viewModel.setSelectedDate(eventDate)
             Toast.makeText(context, "Đã cập nhật sự kiện thành công!", Toast.LENGTH_SHORT).show()
         } else {
@@ -622,7 +639,7 @@ fun AddEventScreen(
                                         Toast.LENGTH_SHORT
                                     ).show()
                                 } else {
-                                    selectedCategory = category
+                                    pickedCategory = category
                                 }
                             }
                             .testTag("cat_option_${category.id}"),
@@ -753,12 +770,13 @@ fun AddEventScreen(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
                                 Text("Thông báo nhắc nhở", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text(if (hasReminder) "Sẽ báo chuông trước giờ" else "Tắt thông báo", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(if (hasReminder) "Sẽ báo chuông trước giờ" else "Không nhắc, bật khi bạn cần chuông", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Switch(
                             checked = hasReminder,
                             onCheckedChange = { hasReminder = it },
+                            modifier = Modifier.testTag("switch_reminder"),
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
                                 checkedTrackColor = MaterialTheme.colorScheme.primary
