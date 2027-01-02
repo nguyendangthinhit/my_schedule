@@ -35,7 +35,10 @@ class EventZoneAlarmTest {
         )
 
         // 13:45 giờ Việt Nam (UTC+7) = 06:45 UTC, không phải 13:45 giờ Paris
-        val alarm = shadowOf(alarmManager).scheduledAlarms.last()
+        // Lúc khởi động app cũng đặt chuông ở luồng nền, nên phải tìm đúng chuông của sự kiện này
+        val alarm = shadowOf(alarmManager).scheduledAlarms.toList().single {
+            it.operation?.let { op -> shadowOf(op).savedIntent.getStringExtra("EXTRA_EVENT_ID") } == "zone-test"
+        }
         assertEquals(Instant.parse("2030-01-10T06:45:00Z").toEpochMilli(), alarm.triggerAtMs)
     }
 }
