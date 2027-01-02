@@ -103,7 +103,7 @@ Trùng lịch không phải lỗi; nó là `warnings` trong kết quả.
 
 - Mỗi client (agent chính, sau này Calendar_Asisstant) có token riêng; tách quyền đọc và ghi (theo giao ước Supabase trong tài liệu app).
 - Khoá Supabase chỉ nằm ở dịch vụ agent lịch, không phát cho client.
-- Hai loại token: `mcp_read` (chỉ đọc) và `mcp_write` (đọc và ghi). Mỗi loại một token sống; tạo token mới thì token cũ hết hiệu lực ngay. Tạo bằng `node scripts/new-token.mjs mcp_read|mcp_write` trong `calendar-agent/`, token ghi thẳng vào `.agent-secrets`, không in ra màn hình.
+- Hai loại token cho công cụ MCP: `mcp_read` (chỉ đọc) và `mcp_write` (đọc và ghi). Mỗi loại một token sống; tạo token mới thì token cũ hết hiệu lực ngay. Tạo bằng `node scripts/new-token.mjs mcp_read|mcp_write` trong `calendar-agent/`, token ghi thẳng vào `.agent-secrets`, không in ra màn hình.
 - Chi tiết rủi ro ở `security-and-threat-model.md`.
 
 ## 6. Phía agent chính

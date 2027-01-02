@@ -8,7 +8,7 @@ Mục 3.6 đã đối chiếu với entity Room v5 (đọc 2026-11-20). Bản `m
 
 - Một nguồn sự thật: Supabase (Postgres), chỉ agent lịch truy cập (D-06, D-08).
 - Room trên điện thoại là bản sao làm việc; widget, chuông báo, chế độ offline đọc từ Room.
-- Năm bảng đồng bộ: `events`, `boards`, `reminders`, `event_completions`, `stays` (thêm 2026-12-30, D-41). `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ.
+- Sáu bảng đồng bộ: `events`, `boards`, `reminders`, `event_completions`, `stays` (thêm 2026-12-30, D-41), `notes` (ghi chú, 2027-01-02, D-45; cột và luật ở `notes-design-web-and-app.md`). `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ.
 - Xoá luôn là xoá mềm để thiết bị khác biết bản ghi đã bị xoá.
 
 ## 2. Cột chung cho bảng đồng bộ
@@ -103,16 +103,16 @@ Tiến độ (đọc `my_schedule` commit `de7294d`, 2026-12-11): Room v6 thêm 
 ```
 boards 1 ── n events 1 ── n reminders
                     └──── n event_completions
-stays (đứng riêng)
+stays, notes (đứng riêng)
 ```
 
-Thứ tự đồng bộ: `boards` → `events` → `reminders` → `event_completions` → `stays` (cha trước, con sau; `stays` không có cha, đặt cuối để lỗi của nó không chặn sự kiện).
+Thứ tự đồng bộ: `boards` → `events` → `reminders` → `event_completions` → `stays` → `notes` (cha trước, con sau; `stays` và `notes` không có cha, đặt cuối để lỗi của chúng không chặn sự kiện).
 
 ## 5. Quy tắc dữ liệu
 
 | Quy tắc | Chi tiết |
 |---|---|
-| Xung đột | Bản có `updated_at` mới hơn thắng; ghi log xung đột |
+| Xung đột | Bản có `updated_at` mới hơn thắng; ghi log xung đột. Riêng `notes` giữ cả hai bản (`notes-design-web-and-app.md` mục 3) |
 | Đẩy lên | Chạy lại nhiều lần vẫn an toàn (khoá là UUID, upsert) |
 | Kéo về | Lấy dòng có `server_updated_at` lớn hơn con trỏ của bảng, sắp tăng dần, phân trang |
 | Truy vấn đọc | Mặc định lọc `deleted_at IS NULL` |
@@ -127,8 +127,8 @@ Luật "không xoá/dời" của agent lịch áp cho công cụ MCP mà các ag
 
 | Cửa | Ai dùng | Quyền |
 |---|---|---|
-| API đồng bộ | my_schedule | Đẩy/kéo đầy đủ, gồm sửa và xoá mềm do người dùng thực hiện, cả `stays` |
-| Công cụ MCP | Agent chính (và sau này Calendar_Asisstant) | Không có công cụ xoá hay dời; `stays` chỉ đọc; chi tiết ở `calendar-agent-mcp-tools.md` |
+| API đồng bộ | my_schedule | Đẩy/kéo đầy đủ, gồm sửa và xoá mềm do người dùng thực hiện, cả `stays` và `notes`. Trang `/notes` của agent chính cũng đi cửa này bằng token loại `notes`, chỉ chạm được bảng `notes` |
+| Công cụ MCP | Agent chính (và sau này Calendar_Asisstant) | Không có công cụ xoá hay dời; `stays` chỉ đọc; `notes` không đọc được; chi tiết ở `calendar-agent-mcp-tools.md` |
 
 Nếu không tách, luật "không xoá/dời" sẽ mâu thuẫn với việc người dùng xoá sự kiện trong app.
 

@@ -50,7 +50,8 @@ Doc này chỉ tra cứu: định nghĩa ngắn và danh sách quyết định �
 | `updatedAt` | Mốc thời gian dùng giải xung đột đồng bộ: lấy bản mới hơn |
 | RLS | Row Level Security của Postgres. Hiện không dùng làm đường truy cập của app (xem D-08) |
 | Nơi ở (`stays`) | Khoảng thời gian chủ ở một nơi, nhập trong my_schedule. Dùng để tô màu lịch và tránh xếp họp trực tiếp sai nơi |
-| Bảng đồng bộ | `events`, `boards`, `reminders`, `event_completions`, `stays`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ |
+| Ghi chú (`notes`) | Chữ chủ tự viết trên trang `/notes` hoặc trong my_schedule. AI không đọc ở bản đầu (D-45) |
+| Bảng đồng bộ | `events`, `boards`, `reminders`, `event_completions`, `stays`, `notes`. `holidays` và `weather_forecasts` sinh lại được nên không đồng bộ |
 
 ## 2. Sổ quyết định
 
@@ -86,6 +87,7 @@ Chỉ thêm, không xoá. Mã D-xx dùng để các doc khác trích dẫn. Bả
 | D-42 | 30/12 | Yêu cầu thêm lịch báo khi việc ở nơi chủ không có mặt hoặc sát lúc đổi nơi ở. Chỉ báo, không chặn. Thay phần "không cảnh báo" của D-41 | `calendar-agent-mcp-tools.md` mục 6 |
 | D-43 | 01/01 | Tìm tin thời tiết trên web bằng công cụ của OpenAI qua 9router, không dùng Firecrawl. Chỉ thời tiết, không kèm link | `command-routing.md` mục 9 |
 | D-44 | 01/01 | Chuông nhắc mặc định tắt, chỉ kêu khi chủ nhờ nhắc hoặc sự kiện quan trọng. `create_event` nhận `remind_before_minutes`; `/lich thêm` nhận `nhắc 30p`. Thay phần `has_reminder` của D-24 | `calendar-data-model.md` mục 3.1, `calendar-agent-mcp-tools.md` mục 3, `command-routing.md` mục 7 |
+| D-45 | 02/01 | Ghi chú trên web và trong my_schedule, lưu ở Supabase, đi chung đường đồng bộ lịch. Hai nơi cùng sửa thì giữ cả hai bản. Bản đầu AI không đọc. Thay phần hoãn app ghi chú của D-30 | `notes-design-web-and-app.md` |
 
 ## 3. Quyết định đang chờ
 

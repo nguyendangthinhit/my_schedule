@@ -10,7 +10,7 @@ Doc này là cửa thứ nhất trong hai cửa vào agent lịch (`calendar-dat
 - App chủ động kết nối ra; điện thoại không mở cổng, server không gọi vào app.
 - Room là bản làm việc: widget, chuông báo, offline đọc Room. Mất mạng thì app vẫn chạy đủ, chỉ chậm đồng bộ.
 - Đồng bộ hai chiều, tăng dần, chạy lại nhiều lần vẫn an toàn.
-- Bảng đồng bộ: `boards`, `events`, `reminders`, `event_completions`, `stays` (D-41), theo đúng thứ tự này (cha trước con). Cột và quy tắc dữ liệu theo doc 13; doc này không lặp lại.
+- Bảng đồng bộ: `boards`, `events`, `reminders`, `event_completions`, `stays` (D-41), `notes` (D-45), theo đúng thứ tự này (cha trước con). `notes` có luật xung đột riêng, app cần làm thêm vài bước: `notes-design-web-and-app.md` mục 3 và 5. Cột và quy tắc dữ liệu theo doc 13; doc này không lặp lại.
 - Người dùng được sửa, dời, xoá mềm qua cửa này. Luật "không xoá/dời" chỉ áp cho cửa MCP.
 
 ## 2. Luồng
@@ -25,7 +25,7 @@ Doc này là cửa thứ nhất trong hai cửa vào agent lịch (`calendar-dat
  3. Áp vào Room (1 transaction/trang) → đặt lại chuông → làm mới widget
 ```
 
-Mỗi lần đồng bộ: push hết năm bảng, rồi pull hết năm bảng. Push trước để thay đổi của người dùng lên server trước khi kéo về.
+Mỗi lần đồng bộ: push hết năm bảng lịch, rồi pull hết năm bảng đó; xong mới push và pull `notes`, để lỗi của ghi chú không chặn phần kéo lịch. Push trước để thay đổi của người dùng lên server trước khi kéo về.
 
 ## 3. API (đề xuất)
 
@@ -44,6 +44,7 @@ Một tiền tố `/sync/v1`. JSON, UTF-8. Mọi yêu cầu kèm `Authorization:
 | Sai dữ liệu (thiếu trường, giờ kết thúc trước giờ bắt đầu, cha không tồn tại) | `rejected` + mã lỗi. Dòng cha chưa có trên server thì mã phải đúng là `parent_missing` (app dựa vào mã này, mục 4.1) |
 
 - `stays`: thiếu trường là `missing_field`; sai định dạng giờ hoặc màu, ngày không có thật, tên rỗng là `invalid_value`; `end_at` không sau `start_at` là `end_before_start`. Không có `parent_missing`. Chồng giờ với chặng khác vẫn `applied`.
+- `notes`: mỗi dòng gửi thêm `base_updated_at`; khác với bảng trên, chỉ `applied` khi nó bằng `updated_at` của bản server (`notes-design-web-and-app.md` mục 3.2).
 - Ra: `{ "results": [ { "id", "status", "error"?, "server_row"? } ] }`. Một dòng lỗi không làm hỏng cả lô.
 - Server tự đặt `server_updated_at` (mục 5). Server bỏ qua giá trị client gửi cho `server_updated_at`, `user_id`, `source`, `external_id` của dòng đã có (hai cột sau chỉ đặt khi tạo; dòng app tạo có `source = app`).
 - Bằng nhau thì bản server thắng, để kết quả xác định.
