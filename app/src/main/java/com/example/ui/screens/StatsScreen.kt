@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppDatabase
 import com.example.data.DashboardRepository
@@ -29,6 +31,8 @@ private enum class DashboardViewType {
 @Composable
 fun StatsScreen(
     viewModel: ScheduleViewModel,
+    /** Nơi giữ bản Weekly Review: phải sống lâu hơn màn này, vì mỗi lần tạo lại là một lần gọi AI. */
+    reviewOwner: ViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current),
     dashboardViewModel: DashboardViewModel = viewModel(
         factory = DashboardViewModelFactory(
             DashboardRepository(
@@ -40,6 +44,7 @@ fun StatsScreen(
 ) {
     val context = LocalContext.current.applicationContext
     val reviewViewModel: AIWeeklyReviewViewModel = viewModel(
+        viewModelStoreOwner = reviewOwner,
         factory = AIWeeklyReviewViewModelFactory(
             DashboardRepository(
                 context = context,

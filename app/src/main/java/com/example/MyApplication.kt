@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.example.data.AiChatHistoryRepository
 import com.example.data.AppDatabase
 import com.example.data.EventRepository
+import com.example.data.NoteRepository
 import com.example.data.StayRepository
 import com.example.sync.DataStoreSyncStateStore
 import com.example.sync.KeystoreSyncCredentialsStore
@@ -23,6 +24,7 @@ import com.example.util.NotificationHelper
 import com.example.widget.WidgetUpdateHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class MyApplication : Application() {
@@ -32,6 +34,9 @@ class MyApplication : Application() {
     }
     val aiChatHistory by lazy { AiChatHistoryRepository(database) }
     val stayRepository by lazy { StayRepository(database, onLocalWrite = ::requestSyncAfterWrite) }
+    val noteRepository by lazy { NoteRepository(database, onLocalWrite = ::requestSyncAfterWrite) }
+    /** Sống lâu hơn màn hình: lần lưu cuối của ghi chú phải chạy xong cả khi màn viết đã đóng. */
+    val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val syncCredentials by lazy { KeystoreSyncCredentialsStore(this) }
     val syncState by lazy { DataStoreSyncStateStore(this) }
     val syncEngine by lazy {

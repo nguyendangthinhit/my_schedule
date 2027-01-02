@@ -39,7 +39,7 @@ internal class LiveSync(
     }
 
     companion object {
-        /** Mỗi lượt 5 yêu cầu kéo, tức 20 yêu cầu/phút; agent lịch giới hạn 120/phút. */
+        /** Mỗi lượt 6 yêu cầu kéo, tức 24 yêu cầu/phút; agent lịch giới hạn 120/phút. */
         const val INTERVAL_MS = 15_000L
         const val MAX_WAIT_MS = 5 * 60_000L
 

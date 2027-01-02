@@ -4,6 +4,14 @@
 Nối agent lịch thật (mục 8 ở bảng Remaining): theo `TASK_STATE.md` của repo `Agent` (đọc 2027-01-01), server đã chạy từ 2026-12-28 và Samsung đã quét QR, đồng bộ lịch đạt; server nhận `stays` từ 2026-12-30. Còn nghiệm thu `stays` và cài lại app. Không gỡ app trên điện thoại: sao lưu Google đã tắt, 54 sự kiện mẫu chỉ có trên máy.
 
 ## Current task
+**26. Ghi chú trong app** — user giao 2027-01-02 theo `docs/agent-chinh/notes-design-web-and-app.md` mục 5; code xong cùng ngày, đã commit (chưa push).
+- Room v11 (`notes`), đồng bộ, màn Ghi chú (danh sách, tìm, nhãn, ghim, Thùng rác, tự lưu), Thống kê chuyển lên đầu màn Lịch trình. Các chỗ làm khác doc: `DECISIONS.md` 2027-01-02.
+- Theo doc mục 7, server có bảng `notes` đã lên mạng 2027-01-02 (app chưa tự kiểm). Chưa cài lên điện thoại, chờ user đồng ý.
+- Review: `plans/reports/code-reviewer-270102-1640-notes.md`; đã sửa M1-M4, L2, L3, L5, L6 (user đồng ý M1-M3 ngày 2027-01-02). Còn L1, L4: chấp nhận.
+- Kiểm chứng: 316 test, 0 lỗi; lint và `assembleDebug` qua (2027-01-02). Bỏ thử `mayHaveSent` thì 2 test mất câu trả lời trượt đúng như mong đợi. Chưa chạy trên máy, chưa chạy với server thật.
+- [x] Bên repo `Agent` đã nhận luật xung đột mới; doc bản 2 chép về `docs/agent-chinh/` 2027-01-02, khớp với code app.
+- [ ] Sau khi server lên: cài đè, test ca 14k ở `docs/testing-acceptance.md`.
+
 **25. Dự báo trên widget và trong chat AI** — user giao 2027-01-01, code xong cùng ngày, đã commit và push.
 - Phần trên lịch đã đủ từ task 22. Widget thêm khả năng mưa; `network/WeatherRefresh.kt` lấy dự báo khi app đóng; `util/AiWeatherContext.kt` gửi dự báo cho AI khi được hỏi.
 - Review: `plans/reports/code-reviewer-270101-1635-weather-widget-and-chat.md`; đã sửa H1, M1, M2, M3, M4 A, L1, L3, L4, L6. Để lại L2 (báo thức 15 phút không lấy thời tiết), L5 (vài từ khoá bắt thừa, chỉ tốn thêm chữ).

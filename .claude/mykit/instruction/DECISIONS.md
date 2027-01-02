@@ -152,3 +152,9 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Bối cảnh:** dự báo chỉ được lấy khi mở app nên widget dễ cũ; chat AI không biết gì về thời tiết. User giao làm.
 - **Quyết định (agent chọn cách làm):** lấy ở nền khoảng 1 giờ một lần, nhờ nhịp của `SyncWorker`, theo vị trí lần mở app gần nhất, không xin quyền vị trí ở nền. Chat gửi kèm đúng dự báo đang hiện trên lịch, chỉ khi người dùng hỏi tới thời tiết (theo từ khoá, như nơi ở), không gửi toạ độ.
 - **Giới hạn:** đi sang nơi khác mà không mở app thì widget vẫn là dự báo nơi cũ. Chat chưa trả lời được nơi khác và tin bão (agent chính có).
+
+## 2027-01-02 — Ghi chú trong app (D-45)
+- **Bối cảnh:** user chốt thiết kế `docs/agent-chinh/notes-design-web-and-app.md`, giao app làm mục 5.
+- **Khác doc, agent chọn:** (1) ghi chú chỉ chạy sau khi lịch đã đẩy **và** kéo xong; chỉ thêm vào cuối danh sách thì lỗi ghi chú vẫn chặn phần kéo lịch. (2) `unanswered` không bị xoá khi server trả `rejected`: một lần gửi trước có thể đã được lưu. (3) Trùng `updated_at` mà khác chữ thì không coi là bản của mình.
+- **Mã bản trùng** tính từ mã và mốc của bản bị tách (`NoteRules.copyId`), nên màn viết đang mở tự tìm ra bản trùng mà đồng bộ vừa tạo.
+- **Luật xung đột mới, user đồng ý 2027-01-02, chung với web** (thay bảng 3.3; đầy đủ ở `plans/reports/notes-conflict-rules-270102-1750-for-agent-repo.md`): nhớ dấu chữ và ghim của bản gốc để chỉ tách bản trùng khi cả hai bên cùng đổi chữ; gõ rồi xoá mà nơi khác vừa sửa thì chữ vừa gõ nằm trong Thùng rác; server cũ hơn bản gốc (khôi phục sao lưu) thì giữ bản ở máy. Repo `Agent` đã đưa vào doc ghi chú mục 3.3 (bản 2) cùng ngày; từ đó doc là chuẩn.

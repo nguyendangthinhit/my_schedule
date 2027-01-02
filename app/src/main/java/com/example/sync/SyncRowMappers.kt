@@ -3,6 +3,8 @@ package com.example.sync
 import com.example.data.entities.BoardEntity
 import com.example.data.entities.EventCompletionEntity
 import com.example.data.entities.EventEntity
+import com.example.data.entities.NoteEntity
+import com.example.models.textHash
 import com.example.data.entities.ReminderEntity
 import com.example.data.entities.StayEntity
 import com.example.util.EventTimeRules
@@ -101,6 +103,19 @@ internal object SyncRowMappers {
         colorHex = r.str("color_hex"), createdAt = r.long("created_at"),
         updatedAt = r.long("updated_at"), deletedAt = r.longOrNull("deleted_at"), dirty = false
     )
+
+    fun noteToRow(n: NoteEntity): SyncRow = mapOf(
+        "id" to n.id, "title" to n.title, "body" to n.body, "label" to n.label, "is_pinned" to n.isPinned,
+        "created_at" to n.createdAt, "updated_at" to n.updatedAt, "deleted_at" to n.deletedAt,
+        "base_updated_at" to n.baseUpdatedAt
+    )
+
+    fun noteFromRow(r: SyncRow): NoteEntity = NoteEntity(
+        id = r.str("id"), title = r.str("title"), body = r.str("body"), label = r.strOrNull("label"),
+        isPinned = r.bool("is_pinned", false), createdAt = r.long("created_at"),
+        updatedAt = r.long("updated_at"), deletedAt = r.longOrNull("deleted_at"),
+        baseUpdatedAt = r.long("updated_at"), basePinned = r.bool("is_pinned", false), dirty = false
+    ).let { it.copy(baseTextHash = it.textHash()) }
 }
 
 // JSON số đi qua Moshi thành Double; epoch ms (< 2^53) vẫn chính xác.

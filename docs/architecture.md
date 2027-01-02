@@ -41,7 +41,7 @@ Ngày rà soát code: 2026-11-20. Code là source of truth. Mục "chưa có th�
 | Phân tích | `analytics/AnalyticsEngine.kt` | Thống kê năng suất |
 
 ### 1.5 Cấu trúc trang
-Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống kê, Cài đặt. Chi tiết tính năng từng tab xem `project_state.md` §2 (còn đúng phần tính năng; phần kỹ thuật trong file đó đã cũ).
+Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Ghi chú, Cài đặt. Thống kê mở bằng nút ở đầu màn Lịch trình. Chi tiết tính năng từng tab xem `project_state.md` §2 (còn đúng phần tính năng; phần kỹ thuật trong file đó đã cũ).
 
 ### 1.6 Dữ liệu thuộc về ai
 - Lịch, danh mục, nhắc nhở, lịch sử hoàn thành: **thuộc người dùng, lưu trên thiết bị**.
@@ -50,7 +50,7 @@ Bottom navigation 5 tab: Việc cần làm, Lịch trình, Trợ lý AI, Thống
 
 ### 1.7 Sơ đồ tổng quan
 ```
-UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v10)
+UI (Compose) ──> ViewModel ──> EventRepository ──> Room (schedule_database v11)
      │                │                                   ▲
      │                ├──> AI: Gemini / Groq (HTTPS)       │
      │                └──> Weather / Holidays (HTTPS)      │
@@ -91,6 +91,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 | `ai_conversations` | `id` (UUID), `title` (câu hỏi đầu, tối đa 60 ký tự), `created_at`, `updated_at` (v8) | Không (cục bộ) |
 | `ai_chat_messages` | `id`, `conversation_id` (FK, xoá theo cuộc chat), `role` (`user`/`model`), `text`, `created_at` (v8; chỉ chữ, không lưu thẻ đề xuất) | Không (cục bộ) |
 | `stays` | `id` (UUID), `place_name`, `start_at`, `end_at` (`yyyy-MM-ddTHH:mm` giờ Việt Nam, `end_at` không tính vào chặng), `color_hex`, `created_at`, `updated_at`, `deleted_at`, `dirty` (v9; nơi ở theo chặng, các chặng không chồng nhau) | Có (doc 14, bảng thứ năm; chặng kéo về có thể chồng nhau, vẫn lưu và hiện cả hai) |
+| `notes` | `id` (UUID), `title`, `body`, `label`, `is_pinned`, `created_at`, `updated_at`, `deleted_at` (ở Thùng rác), `dirty`; chỉ ở máy: `base_updated_at` (bản server đã thấy), `base_text_hash`, `base_is_pinned` (chữ và ghim của bản đó), `unanswered` (các bản đã gửi mà chưa có câu trả lời) (v11) | Có, chạy sau khi lịch đã đẩy và kéo xong; hai nơi cùng sửa chữ thì giữ cả hai bản, một bên chỉ đổi ghim thì gộp (`docs/agent-chinh/notes-design-web-and-app.md` mục 3) |
 | `holidays` | `id` (Int tự tăng), `date`, `name`, `source`, `is_lunar_based`, `last_synced_at` | Không |
 | `weather_forecasts` | `date` (khóa), `tempMin`, `tempMax`, `weatherCode`, `rainChance`, `updatedAt`; thiếu số nào thì để null | Không |
 | `weather_hours` | `time` (khóa, `yyyy-MM-ddTHH:mm`), `temperature`, `rainChance`, `rain`, `cloudCover`, `weatherCode`; buổi tính lúc hiện (`models/DayWeather.kt`) | Không |
@@ -103,7 +104,7 @@ Khóa ngoại `events.board_id`, `reminders.event_id`, `event_completions.event_
 
 ### 2.3 Migration
 - Khai báo trong `AppDatabase.kt`: `MIGRATION_2_3`, `MIGRATION_3_4` (số → UUID, thêm cột sync), `MIGRATION_4_5` (thêm `events.is_important`), `MIGRATION_5_6` (thêm `location`, `reminder_note`, `source`, `external_id` + unique index). Schema xuất ra `app/schemas/.../6.json` (`exportSchema = true`).
-- AutoMigration 6→7, 7→8, 8→9 (v9 thêm bảng `stays`), 9→10 (thêm `weather_hours`, bỏ cột chữ của `weather_forecasts` và xoá dự báo cũ vì có thể là số bịa).
+- AutoMigration 6→7, 7→8, 8→9 (v9 thêm bảng `stays`), 9→10 (thêm `weather_hours`, bỏ cột chữ của `weather_forecasts` và xoá dự báo cũ vì có thể là số bịa), 10→11 (thêm bảng `notes`).
 - Đã bỏ `fallbackToDestructiveMigration` (2026-11-21): thiếu/lỗi migration thì app báo lỗi, không xóa dữ liệu. Mọi đổi schema sau này bắt buộc có migration và test.
 - Migration test: có (`app/src/test/java/com/example/data/Migration3To4Test.kt`, `SoftDeleteAndRepositoryTest.kt`).
 

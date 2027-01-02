@@ -76,6 +76,7 @@ fun CalendarScreen(
     viewModel: ScheduleViewModel,
     onNavigateToAddEvent: () -> Unit,
     onNavigateToEditEvent: (String) -> Unit = {},
+    onOpenStats: () -> Unit = {},
     stayViewModel: StayViewModel = viewModel(
         factory = StayViewModelFactory((LocalContext.current.applicationContext as MyApplication).stayRepository)
     )
@@ -111,7 +112,8 @@ fun CalendarScreen(
             // Top Bar: Title & 3 View Mode Toggle (Ngày, Tuần, Tháng)
             CalendarTopHeader(
                 currentMode = currentViewMode,
-                onModeSelected = { currentViewMode = it }
+                onModeSelected = { currentViewMode = it },
+                onOpenStats = onOpenStats
             )
 
             // Date Navigation Header with Previous / Next controls
@@ -485,7 +487,8 @@ private fun visibleDates(mode: CalendarViewMode, date: LocalDate): Pair<LocalDat
 @Composable
 fun CalendarTopHeader(
     currentMode: CalendarViewMode,
-    onModeSelected: (CalendarViewMode) -> Unit
+    onModeSelected: (CalendarViewMode) -> Unit,
+    onOpenStats: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
@@ -495,19 +498,19 @@ fun CalendarTopHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Default.DateRange,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "Lịch trình",
                 fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
+            IconButton(onClick = onOpenStats, modifier = Modifier.testTag("btn_open_stats")) {
+                Icon(
+                    Icons.Default.BarChart,
+                    contentDescription = "Thống kê",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
 
         // 3 mục tùy chọn hiển thị: Ngày, Tuần, Tháng
@@ -530,6 +533,8 @@ fun CalendarTopHeader(
                     ) {
                         Text(
                             text = mode.title,
+                            maxLines = 1,
+                            softWrap = false,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant

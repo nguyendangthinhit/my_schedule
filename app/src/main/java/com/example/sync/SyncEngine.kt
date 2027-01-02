@@ -49,7 +49,8 @@ class SyncEngine internal constructor(
     private val onDataChanged: suspend (newEventIds: Set<String>) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private val tables = syncTables(db.syncDao())
+    /** Lịch trước, ghi chú sau: mỗi nhóm đẩy rồi kéo xong mới tới nhóm kế. */
+    private val tableGroups = syncTables(db.syncDao(), NoteStaleResolver(db, clock)).groupBy { it.afterCalendar }.values
 
     suspend fun sync(): SyncOutcome = RUN_LOCK.withLock {
         val creds = credentials.load() ?: return SyncOutcome.Skipped("chưa kết nối")
@@ -58,8 +59,11 @@ class SyncEngine internal constructor(
         val outcome = try {
             val api = apiFactory(creds)
             db.syncDao().clearParentMissingRejections()
-            tables.forEach { push(api, it, stats) }
-            tables.forEach { pull(api, it, stats) }
+            for (tables in tableGroups) {
+                // Lượt thứ hai cho dòng vừa sinh ra khi xử lý xung đột, để không phải chờ lần đồng bộ sau
+                tables.forEach { if (push(api, it, stats)) push(api, it, stats) }
+                tables.forEach { pull(api, it, stats) }
+            }
             SyncOutcome.Success(stats)
         } catch (e: HttpException) {
             when (e.code()) {
@@ -111,20 +115,24 @@ class SyncEngine internal constructor(
         dao.markRemindersDirtyExcept(localOnly)
         dao.markCompletionsDirtyExcept(localOnly)
         dao.markStaysDirty()
+        dao.markNotesDirty()
         dao.clearAllRejections()
     }
 
-    private suspend fun <E : Any> push(api: SyncApi, table: SyncTable<E>, stats: SyncStats) {
+    /** Trả về true khi còn dòng phải đẩy thêm ngay (xem [SyncTable.resolveStale]). */
+    private suspend fun <E : Any> push(api: SyncApi, table: SyncTable<E>, stats: SyncStats): Boolean {
         val dao = db.syncDao()
-        table.pending().chunked(SyncApi.PUSH_BATCH_SIZE).forEach { batch ->
+        var pushAgain = false
+        table.pending().chunked(table.pushBatchSize).forEach { batch ->
             val sent = batch.associateBy(table.idOf)
+            table.beforeSend(batch)
             val response = api.push(SyncPushRequest(table.name, batch.map(table.toRow)))
             for (result in response.results) {
                 val row = sent[result.id] ?: continue
                 val sentUpdatedAt = table.updatedAtOf(row)
                 when (result.status) {
                     "applied" -> {
-                        table.markClean(result.id, sentUpdatedAt)
+                        table.markClean(row)
                         dao.clearRejection(table.name, result.id)
                         stats.pushed++
                     }
@@ -133,7 +141,11 @@ class SyncEngine internal constructor(
                         // gửi; khi đó so updated_at như lúc kéo về để không mất chỉnh sửa mới.
                         val current = table.findLocal(result.id)
                         val force = current != null && table.updatedAtOf(current) == sentUpdatedAt
-                        result.serverRow?.let { applySafely(table, it, force, stats) }
+                        val resolve = table.resolveStale
+                        result.serverRow?.let {
+                            if (resolve == null) applySafely(table, it, force, stats)
+                            else if (resolveSafely(table.name, stats) { resolve(row, it) }) pushAgain = true
+                        }
                     }
                     "rejected" -> {
                         dao.upsertRejection(SyncRejectionEntity(table.name, result.id, sentUpdatedAt, result.error, clock()))
@@ -143,12 +155,22 @@ class SyncEngine internal constructor(
                 }
             }
         }
+        return pushAgain
+    }
+
+    /** Dòng server sai dữ liệu thì bỏ qua và đếm; bản trên máy còn nguyên, lần sau thử lại. */
+    private suspend fun resolveSafely(tableName: String, stats: SyncStats, resolve: suspend () -> Boolean): Boolean = try {
+        resolve()
+    } catch (e: IllegalArgumentException) {
+        stats.skippedRows++
+        Log.w(TAG, "$tableName: bỏ qua dòng (INVALID)")
+        false
     }
 
     private suspend fun <E : Any> pull(api: SyncApi, table: SyncTable<E>, stats: SyncStats) {
         var cursor = state.getCursor(table.name)
         while (true) {
-            val page = api.pull(table.name, cursor, SyncApi.PULL_PAGE_SIZE)
+            val page = api.pull(table.name, cursor, table.pullPageSize)
             var blockedByMissingParent = false
             db.withTransaction {
                 for (row in page.rows) {
@@ -207,8 +229,8 @@ class SyncEngine internal constructor(
         if (local != null && !force) {
             val localUpdated = table.updatedAtOf(local)
             if (!table.isDirty(local) && incoming == localUpdated) return ApplyResult.UNCHANGED // bản app vừa đẩy
-            if (table.isDirty(local) && incoming < localUpdated) {
-                Log.i(TAG, "${table.name}: xung đột, giữ bản trên máy (mới hơn), lần sau đẩy lên")
+            if (table.isDirty(local) && (table.keepsDirtyRowsOnPull || incoming < localUpdated)) {
+                Log.i(TAG, "${table.name}: xung đột, giữ bản trên máy, lần sau đẩy lên")
                 stats.conflictsKeptLocal++
                 return ApplyResult.UNCHANGED
             }

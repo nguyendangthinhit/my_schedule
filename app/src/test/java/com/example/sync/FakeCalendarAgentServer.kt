@@ -22,6 +22,9 @@ class FakeCalendarAgentServer {
     /** (bảng, con trỏ "after" hoặc null) -> trang trả về. Không cấu hình thì trả trang rỗng. */
     val pullPages = mutableMapOf<Pair<String, String?>, PullPage>()
 
+    /** Có giá trị thì mọi lượt kéo bảng `notes` nhận trang này (xem [FakeNotesServer]). */
+    var notesPage: PullPage? = null
+
     /** Quyết định kết quả từng dòng đẩy lên; mặc định `applied`. */
     var onPush: (table: String, row: Map<String, Any?>) -> Map<String, Any?> = { _, row ->
         mapOf("id" to row["id"], "status" to "applied")
@@ -33,8 +36,16 @@ class FakeCalendarAgentServer {
     /** Mã HTTP ép riêng cho lượt kéo của một bảng. */
     val pullHttpCodes = mutableMapOf<String, Int>()
 
+    /** Mã HTTP ép riêng cho lượt đẩy của một bảng. */
+    val pushHttpCodes = mutableMapOf<String, Int>()
+
+    /** Server nhận và ghi xong nhưng máy không biết: trả 503 (ngắt kết nối thì OkHttp tự gửi lại nên không thử được). */
+    var loseNextPushResponse = false
+
     val pushedRows = CopyOnWriteArrayList<Pair<String, Map<String, Any?>>>()
     val pullRequests = CopyOnWriteArrayList<Pair<String, String?>>()
+    val pushSizes = CopyOnWriteArrayList<Int>()
+    val pullLimits = CopyOnWriteArrayList<String?>()
     val authHeaders = CopyOnWriteArrayList<String?>()
 
     data class PullPage(val rows: List<Map<String, Any?>>, val next: String?, val hasMore: Boolean = false)
@@ -47,7 +58,10 @@ class FakeCalendarAgentServer {
                 val url = request.requestUrl!!
                 return when (url.encodedPath) {
                     "/sync/v1/push" -> handlePush(request)
-                    "/sync/v1/pull" -> handlePull(url.queryParameter("table")!!, url.queryParameter("after"))
+                    "/sync/v1/pull" -> {
+                        pullLimits += url.queryParameter("limit")
+                        handlePull(url.queryParameter("table")!!, url.queryParameter("after"))
+                    }
                     "/sync/v1/status" -> json(mapOf("server_time" to 1_000L))
                     else -> MockResponse().setResponseCode(404)
                 }
@@ -60,9 +74,15 @@ class FakeCalendarAgentServer {
         val body = mapAdapter.fromJson(request.body.readUtf8())!!
         val table = body["table"] as String
         val rows = body["rows"] as List<Map<String, Any?>>
+        pushSizes += rows.size
+        pushHttpCodes[table]?.let { return MockResponse().setResponseCode(it) }
         val results = rows.map { row ->
             pushedRows += table to row
             onPush(table, row)
+        }
+        if (loseNextPushResponse) {
+            loseNextPushResponse = false
+            return MockResponse().setResponseCode(503)
         }
         return json(mapOf("results" to results))
     }
@@ -70,7 +90,7 @@ class FakeCalendarAgentServer {
     private fun handlePull(table: String, after: String?): MockResponse {
         pullRequests += table to after
         pullHttpCodes[table]?.let { return MockResponse().setResponseCode(it) }
-        val page = pullPages[table to after] ?: PullPage(emptyList(), after, false)
+        val page = notesPage?.takeIf { table == "notes" } ?: pullPages[table to after] ?: PullPage(emptyList(), after, false)
         return json(mapOf("rows" to page.rows, "next" to page.next, "has_more" to page.hasMore))
     }
 

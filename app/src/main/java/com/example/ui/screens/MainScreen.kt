@@ -11,8 +11,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SmartToy
@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,9 +44,12 @@ sealed class BottomNavItem(val route: String, val title: String, val icon: Image
     object Home : BottomNavItem("home", "Việc cần làm", Icons.Default.Today)
     object Calendar : BottomNavItem("calendar", "Lịch trình", Icons.Default.DateRange)
     object AI : BottomNavItem("ai", "AI", Icons.Default.SmartToy)
-    object Stats : BottomNavItem("stats", "Thống kê", Icons.Default.BarChart)
+    object Notes : BottomNavItem("notes", "Ghi chú", Icons.Default.EditNote)
     object Settings : BottomNavItem("settings", "Cài đặt", Icons.Default.Settings)
 }
+
+/** Màn Thống kê không có trên thanh dưới; mở từ đầu màn "Lịch trình" và nằm trong tab đó. */
+internal const val STATS_ROUTE = "stats"
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +63,8 @@ fun MainScreen(
     val context = LocalContext.current
     val navController = rememberNavController()
     val isImeVisible = WindowInsets.isImeVisible
+    val mainOwner = checkNotNull(LocalViewModelStoreOwner.current)
+    var writingNote by remember { mutableStateOf(false) }
 
     // Switch tab when targeted from external trigger (e.g. widget click to Home)
     LaunchedEffect(targetTab, tabTrigger) {
@@ -102,7 +108,7 @@ fun MainScreen(
 
     Scaffold(
         bottomBar = {
-            if (!isImeVisible) {
+            if (!isImeVisible && !writingNote) {
                 BottomNavigationBar(navController)
             }
         },
@@ -128,14 +134,18 @@ fun MainScreen(
                 CalendarScreen(
                     viewModel = viewModel,
                     onNavigateToAddEvent = onNavigateToAddEvent,
-                    onNavigateToEditEvent = onNavigateToEditEvent
+                    onNavigateToEditEvent = onNavigateToEditEvent,
+                    onOpenStats = { navController.navigate(STATS_ROUTE) { launchSingleTop = true } }
                 )
             }
             composable(BottomNavItem.AI.route) {
                 AIScreen(scheduleViewModel = viewModel)
             }
-            composable(BottomNavItem.Stats.route) {
-                StatsScreen(viewModel = viewModel)
+            composable(BottomNavItem.Notes.route) {
+                NotesScreen(onWritingChange = { writingNote = it })
+            }
+            composable(STATS_ROUTE) {
+                StatsScreen(viewModel = viewModel, reviewOwner = mainOwner)
             }
             composable(BottomNavItem.Settings.route) {
                 SettingsScreen(viewModel = viewModel)
@@ -286,7 +296,7 @@ fun BottomNavigationBar(navController: NavHostController) {
         BottomNavItem.Home,
         BottomNavItem.Calendar,
         BottomNavItem.AI,
-        BottomNavItem.Stats,
+        BottomNavItem.Notes,
         BottomNavItem.Settings
     )
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -297,7 +307,8 @@ fun BottomNavigationBar(navController: NavHostController) {
         tonalElevation = 8.dp
     ) {
         items.forEach { item ->
-            val isSelected = currentRoute == item.route
+            val statsInCalendar = item == BottomNavItem.Calendar && currentRoute == STATS_ROUTE
+            val isSelected = currentRoute == item.route || statsInCalendar
             NavigationBarItem(
                 icon = {
                     Icon(
@@ -324,7 +335,9 @@ fun BottomNavigationBar(navController: NavHostController) {
                     indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
                 ),
                 onClick = {
-                    navController.navigate(item.route) {
+                    // Thống kê nằm trên Lịch trình: bấm lại tab thì quay về lịch (restoreState sẽ mở lại đúng Thống kê)
+                    if (statsInCalendar) navController.popBackStack()
+                    else navController.navigate(item.route) {
                         navController.graph.startDestinationRoute?.let { route ->
                             popUpTo(route) {
                                 saveState = true

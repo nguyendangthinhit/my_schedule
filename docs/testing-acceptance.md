@@ -8,6 +8,7 @@
 | `data/Migration7To8Test.kt`, `data/AiChatHistoryRepositoryTest.kt`, `viewmodel/ChatContextWindowTest.kt` | Migration v7→v8; lưu/xoá/sắp xếp cuộc chat AI; chọn tin gửi kèm theo giới hạn ký tự |
 | `data/Migration8To9Test.kt`, `data/StayRepositoryTest.kt`, `models/StayCalendarTest.kt` | Migration v8→v9; lưu/sửa/xoá nơi ở, chặn chồng giờ, cùng nơi cùng màu; cắt chặng theo ngày, câu mô tả |
 | `data/Migration9To10Test.kt`, `models/DayWeatherTest.kt`, `network/WeatherSyncRepositoryTest.kt`, `widget/WidgetWeatherTest.kt`, `ui/DayWeatherSectionTest.kt` | Migration v9→v10; tính buổi giống agent chính; lỗi mạng giữ bản cũ, thiếu số để trống; widget và khung thời tiết khi chưa có dự báo |
+| `data/Migration10To11Test.kt`, `models/NoteRulesTest.kt`, `sync/NoteSyncTest.kt`, `viewmodel/NoteEditorTest.kt`, `ui/NotesScreenTest.kt`, `ui/MainScreenTabsTest.kt` | Ghi chú: migration v10→v11; tìm không dấu, nhãn, bản trùng; đồng bộ với server giả so phiên bản như `0008_notes.sql` (ca 3, 4, 5, 6, 7, 10 của doc ghi chú mục 8); tự lưu và không mất chữ khi đồng bộ thay dòng đang viết; màn danh sách, Thùng rác; thanh dưới và đường về từ Thống kê |
 | `util/SlotFinderTest.kt`, `viewmodel/SlotSuggestionFlowTest.kt`, `util/AiDateParserTest.kt` | Giờ trống theo lịch, nơi ở, lúc đổi nơi ở; luồng chat hỏi → thẻ chọn một giờ → thêm (AI giả); ngày không có năm |
 | `sync/LiveSyncTest.kt` | Tự đồng bộ khi app đang mở: chạy theo nhịp, dừng khi rời app, bỏ lượt khi mất mạng, giãn nhịp khi lỗi |
 | `sync/SyncAlarmTest.kt` | Báo thức đồng bộ 15 phút chạy được cả khi máy ngủ; sự kiện về trễ được báo ngay một lần |
@@ -27,7 +28,7 @@
 | `util/BootReceiverTest.kt` | `BootReceiver` (Robolectric): manifest đăng ký đủ 4 action + quyền `RECEIVE_BOOT_COMPLETED`; `BOOT_COMPLETED` đặt lại chuông của sự kiện tương lai từ Room |
 | `viewmodel/ParseAiResponseWarningsTest.kt` | Parse trả lời AI (Robolectric): thiếu/sai tên, ngày, giờ thì có cảnh báo thay vì im lặng; AI trả lời không có lịch thì app không bịa lịch mẫu |
 | `ExampleRobolectricTest`, `ExampleUnitTest`, `GreetingScreenshotTest` | Mẫu của template, không kiểm tra nghiệp vụ |
-`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2026-12-30: 199 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
+`src/androidTest/` có thư mục nhưng chưa rà nội dung. Chạy: `gradle :app:testDebugUnitTest --offline`. Lần chạy gần nhất 2027-01-02: 316 test trong mã nguồn, 0 lỗi. Lưu ý: `ExampleRobolectricTest` (mẫu template) từng fail ngắt quãng với `FileSystemAlreadyExistsException` ngay sau khi biên dịch lại; chạy riêng và chạy lại thì pass (lỗi khởi tạo Robolectric, chưa xác định nguyên nhân).
 
 ## 2. Tester và user thật
 - Tester (nhà phát triển): chạy test tự động + kịch bản dưới đây trên emulator/điện thoại thật qua adb.
@@ -85,6 +86,8 @@
 
 14j. Thời tiết trên widget và trong chat (chưa test trên máy, chưa thử AI thật): widget vuông và ngang hiện "24°C 💧40%", ngày không bị cắt; để app đóng vài giờ → mở app ra thấy giờ cập nhật mới. Chat: "3 ngày tới ngày nào nắng" → AI nêu đúng ngày, buổi khớp khung thời tiết trên lịch; "cuối tuần Hà Nội có mưa không" → nói chưa có dự báo ở đó; "có bão không" → nói chưa có tin; tắt thời tiết rồi hỏi → nói đang tắt. Thử cả Groq và Gemini.
 
+14k. Ghi chú (chưa test trên máy; server mới đã lên mạng 2027-01-02 theo doc): làm các ca 1-8, 10 và 12-13 ở `docs/agent-chinh/notes-design-web-and-app.md` mục 8. Thêm: mở ghi chú dài, bàn phím không che dòng đang gõ; gõ tiếng Việt bằng bàn phím thật không nhảy con trỏ; đang gõ thì bấm Home rồi tắt app, mở lại còn đủ chữ; Lịch trình → nút Thống kê → bấm lại tab Lịch trình thì về lịch; màn Lịch trình không bị vỡ dòng nút Ngày/Tuần/Tháng; mất mạng, ghim một ghi chú trên app và sửa chữ của nó trên web, bật mạng → một ghi chú, có cả hai; mất mạng, gõ thêm rồi xoá trên app trong khi web sửa → bản web còn, chữ vừa gõ ở Thùng rác.
+
 **Đồng bộ với agent lịch** (code 2026-12-11; cần agent lịch chạy thật, chi tiết nghiệm thu: `docs/agent-chinh/calendar-sync-my-schedule.md` mục 10)
 15. Nâng app từ v6 lên v7 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (115 sự kiện, 65 nhắc, 55 hoàn thành, 10 danh mục; không lỗi khoá ngoại; danh mục mặc định không còn chờ đẩy). Redmi chưa kiểm.
 16. Nâng app từ v7 lên v8 giữ đủ dữ liệu: đã kiểm trên Samsung `RF8R6009JNY` 2026-12-11 (119 sự kiện, 10 danh mục, 66 nhắc, 55 hoàn thành, trước và sau như nhau; thêm `ai_conversations`, `ai_chat_messages`). Bản DB trước khi cài ở scratchpad phiên.
@@ -97,7 +100,7 @@ Chi tiết từng ca ở mục 4. Xong ca nào thì đánh dấu và ghi máy, n
 
 Chuẩn bị:
 - [ ] Sao lưu dữ liệu app, rồi **cài đè, không gỡ app cũ** (sao lưu Google đã tắt, gỡ là mất lịch chỉ có trên máy).
-- [ ] Mở app: lịch cũ, lịch sử chat còn đủ (Room lên v10).
+- [ ] Mở app: lịch cũ, lịch sử chat còn đủ (Room lên v11).
 - [ ] Pin của app để "Không hạn chế"; Redmi bật thêm "Tự khởi động" (`docs/deployment.md` mục 2b).
 
 Làm được ngay:
@@ -108,6 +111,9 @@ Làm được ngay:
 - [ ] 14c. Gợi ý giờ họp, với Groq và Gemini thật.
 - [ ] 14d, 14j. Thời tiết trên lịch, widget và trong chat AI.
 - [ ] 11. Khởi động lại máy, chuông vẫn kêu (nhất là Redmi).
+
+Sau khi server mới và trang web `/notes` đã lên:
+- [ ] 14k. Ghi chú.
 
 Cùng agent chính (đã gửi được mốc nhắc từ 2027-01-01, D-44):
 - [ ] 14i. App đóng vẫn nhận lịch và kêu. Nhắn "17h hôm nay họp, nhắc mình" → 16:45 kêu; "mai 8h đi làm" → không kêu; tắt chuông trong app rồi đồng bộ → không tự bật lại.
