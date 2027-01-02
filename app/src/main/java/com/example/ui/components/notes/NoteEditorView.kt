@@ -9,18 +9,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -56,6 +62,10 @@ fun NoteEditorView(editor: NoteEditor, labels: List<String>, onClose: () -> Unit
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Quay lại danh sách")
             }
             Spacer(modifier = Modifier.weight(1f))
+            if (editor.canSwapBack) IconButton(onClick = editor::swapBack, modifier = Modifier.testTag("btn_note_swap_back")) {
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Đổi lại bản trước khi AI viết")
+            }
+            AiButton(working = editor.aiWorking, onClick = editor::rewriteWithAi)
             IconButton(onClick = editor::togglePin, modifier = Modifier.testTag("btn_note_pin")) {
                 Icon(
                     if (draft.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
@@ -72,13 +82,14 @@ fun NoteEditorView(editor: NoteEditor, labels: List<String>, onClose: () -> Unit
         }
         PlainField(
             draft.title, editor::onTitleChange, "Tiêu đề", Modifier.fillMaxWidth().testTag("note_title"),
-            titleStyle = true
+            titleStyle = true, readOnly = editor.aiWorking
         )
         draft.label?.let { NoteLabelTag(it, Modifier.padding(start = 16.dp, bottom = 8.dp)) }
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline)
         PlainField(
             draft.body, editor::onBodyChange, "Viết gì đó…",
-            Modifier.fillMaxWidth().weight(1f).focusRequester(bodyFocus).testTag("note_body")
+            Modifier.fillMaxWidth().weight(1f).focusRequester(bodyFocus).testTag("note_body"),
+            readOnly = editor.aiWorking
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -86,7 +97,7 @@ fun NoteEditorView(editor: NoteEditor, labels: List<String>, onClose: () -> Unit
         ) {
             val small = MaterialTheme.typography.bodySmall
             Text(
-                text = statusText(editor.status), style = small, modifier = Modifier.testTag("note_status"),
+                text = if (editor.aiWorking) "AI đang viết lại…" else statusText(editor.status), style = small, modifier = Modifier.testTag("note_status"),
                 color = if (editor.status == NoteSaveStatus.FAILED) MaterialTheme.colorScheme.error
                 else MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -104,6 +115,17 @@ fun NoteEditorView(editor: NoteEditor, labels: List<String>, onClose: () -> Unit
     }
 }
 
+/** Một lần bấm là AI tự tổng hợp và viết lại nội dung ghi chú đang mở. */
+@Composable
+private fun AiButton(working: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = !working, modifier = Modifier.testTag("btn_note_ai")) {
+        if (working) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+        else Icon(Icons.Filled.AutoAwesome, contentDescription = "Tổng hợp và viết lại bằng", modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(4.dp))
+        Text("AI", fontWeight = FontWeight.Bold)
+    }
+}
+
 private fun statusText(status: NoteSaveStatus) = when (status) {
     NoteSaveStatus.EMPTY -> "Ghi chú trống, chưa lưu"
     NoteSaveStatus.UNSAVED -> "Đang lưu…"
@@ -117,12 +139,13 @@ private fun PlainField(
     onChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier,
-    titleStyle: Boolean = false
+    titleStyle: Boolean = false,
+    readOnly: Boolean = false
 ) {
     val style = if (titleStyle) MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
     else MaterialTheme.typography.bodyLarge
     TextField(
-        value = value, onValueChange = onChange, modifier = modifier, textStyle = style,
+        value = value, onValueChange = onChange, modifier = modifier, textStyle = style, readOnly = readOnly,
         placeholder = { Text(placeholder, style = style) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         colors = TextFieldDefaults.colors(

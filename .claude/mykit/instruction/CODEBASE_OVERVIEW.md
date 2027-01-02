@@ -24,7 +24,7 @@ app/src/main/java/com/example/
   util/            AiConfigHelper (key, model, failover), AIScheduleContextHelper, NotificationHelper/Receiver, BootReceiver (đặt lại chuông sau khởi động lại/cập nhật),
                    ImportantEventActivity (màn hình nổi cho sự kiện quan trọng),
                    DateUtils (EVENT_ZONE, applyVietnamTimeZone), LunarCalendarHelper, ThemeHelper, WeatherHelper, WeatherLocationResolver (toạ độ thời tiết), AiWeatherContext (dự báo gửi cho AI khi được hỏi)
-  viewmodel/       NotesViewModel, NoteEditor (ghi chú đang mở: tự lưu, theo kịp khi đồng bộ thay dòng), ScheduleViewModel, AIChatViewModel, AIWeeklyReviewViewModel, DashboardViewModel
+  viewmodel/       NotesViewModel, NoteEditor (ghi chú đang mở: tự lưu, nút AI gọi `util/NoteAiWriter`, theo kịp khi đồng bộ thay dòng), ScheduleViewModel, AIChatViewModel, AIWeeklyReviewViewModel, DashboardViewModel
   viewmodels/      EventViewModel (thư mục thứ hai, tên gần giống)
   ui/screens/      Notes (kèm ui/components/notes/), Home, Calendar, AI, AIStudyPlanner, AIWeeklyReview, AddEvent, CategoryDetail, DashboardOverview, Stats, Settings, Welcome, Main
   ui/components/   EventDetailSheet, DeleteConfirmationDialog, dashboard/

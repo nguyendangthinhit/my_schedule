@@ -158,3 +158,8 @@ Nhật ký quyết định, chỉ thêm vào cuối. Quyết định bên dướ
 - **Khác doc, agent chọn:** (1) ghi chú chỉ chạy sau khi lịch đã đẩy **và** kéo xong; chỉ thêm vào cuối danh sách thì lỗi ghi chú vẫn chặn phần kéo lịch. (2) `unanswered` không bị xoá khi server trả `rejected`: một lần gửi trước có thể đã được lưu. (3) Trùng `updated_at` mà khác chữ thì không coi là bản của mình.
 - **Mã bản trùng** tính từ mã và mốc của bản bị tách (`NoteRules.copyId`), nên màn viết đang mở tự tìm ra bản trùng mà đồng bộ vừa tạo.
 - **Luật xung đột mới, user đồng ý 2027-01-02, chung với web** (thay bảng 3.3; đầy đủ ở `plans/reports/notes-conflict-rules-270102-1750-for-agent-repo.md`): nhớ dấu chữ và ghim của bản gốc để chỉ tách bản trùng khi cả hai bên cùng đổi chữ; gõ rồi xoá mà nơi khác vừa sửa thì chữ vừa gõ nằm trong Thùng rác; server cũ hơn bản gốc (khôi phục sao lưu) thì giữ bản ở máy. Repo `Agent` đã đưa vào doc ghi chú mục 3.3 (bản 2) cùng ngày; từ đó doc là chuẩn.
+
+## 2027-01-02 — Nút AI trong ghi chú của app
+- **Đổi D-45 mục 9 dòng 5** ("bản đầu AI không đọc ghi chú"), do user yêu cầu, chỉ cho nút này: AI đọc đúng ghi chú đang mở, khi người dùng bấm. Chat AI và agent chính vẫn không đọc ghi chú.
+- User chọn một nút duy nhất, AI sửa thẳng trong ô, không menu, không xem trước. Để không mất chữ: có nút đổi lại bản trước khi còn ở màn viết; AI viết chưa hết, lỗi, hoặc ghi chú đã đổi trong lúc chờ thì giữ nguyên chữ.
+- Gọi bên AI đang chọn trước, lỗi thì thử bên còn lại nếu có key (như chat).

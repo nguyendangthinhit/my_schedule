@@ -4,6 +4,11 @@
 Nối agent lịch thật (mục 8 ở bảng Remaining): theo `TASK_STATE.md` của repo `Agent` (đọc 2027-01-01), server đã chạy từ 2026-12-28 và Samsung đã quét QR, đồng bộ lịch đạt; server nhận `stays` từ 2026-12-30. Còn nghiệm thu `stays` và cài lại app. Không gỡ app trên điện thoại: sao lưu Google đã tắt, 54 sự kiện mẫu chỉ có trên máy.
 
 ## Current task
+**27. Nút AI trong ghi chú** — user giao 2027-01-02, code xong cùng ngày.
+- Bấm "AI" ở màn viết: AI tổng hợp và viết lại ngay trong ô, lưu luôn; nút mũi tên đổi lại bản trước cho tới khi rời màn viết. `util/NoteAiWriter.kt`, `viewmodel/NoteEditor.kt`.
+- Kiểm chứng: 327 test, 0 lỗi; lint và `assembleDebug` qua. Chưa thử AI thật.
+- [ ] Repo `Agent` sửa D-45 và mục 6, 9 của doc ghi chú cho khớp (đã đưa user lời nhắn).
+
 **26. Ghi chú trong app** — user giao 2027-01-02 theo `docs/agent-chinh/notes-design-web-and-app.md` mục 5; code xong cùng ngày, đã commit (chưa push).
 - Room v11 (`notes`), đồng bộ, màn Ghi chú (danh sách, tìm, nhãn, ghim, Thùng rác, tự lưu), Thống kê chuyển lên đầu màn Lịch trình. Các chỗ làm khác doc: `DECISIONS.md` 2027-01-02.
 - Theo doc mục 7, server có bảng `notes` đã lên mạng 2027-01-02 (app chưa tự kiểm). Chưa cài lên điện thoại, chờ user đồng ý.

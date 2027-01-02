@@ -19,6 +19,8 @@ import com.example.data.NoteRepository
 import com.example.data.entities.NoteEntity
 import com.example.models.NoteDraft
 import com.example.ui.screens.NotesScreen
+import com.example.util.NoteAi
+import com.example.util.NoteAiResult
 import com.example.viewmodel.NotesViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +65,8 @@ class NotesScreenTest {
         condition()
     }
 
-    private fun open() {
-        val viewModel = NotesViewModel(repository, scope)
+    private fun open(ai: NoteAi? = null) {
+        val viewModel = NotesViewModel(repository, scope, ai)
         rule.setContent { NotesScreen(onWritingChange = { writing = it }, viewModel = viewModel) }
         waitFor { viewModel.list.value != null }
         rule.waitForIdle()
@@ -119,6 +121,19 @@ class NotesScreenTest {
         rule.onNodeWithTag("input_note_label").performTextInput(" Dự án ")
         rule.onNodeWithTag("btn_save_note_label").performClick()
         waitFor { notes().single().label == "Dự án" }
+    }
+
+    @Test
+    fun oneTapOnAi_rewritesTheNote() {
+        add("n1", NoteDraft(title = "Họp", body = "mai hop 9h"))
+        open { _, _ -> NoteAiResult.Written("Họp lúc 9h ngày mai.") }
+        rule.onNodeWithTag("note_card").performClick()
+        rule.onNodeWithTag("btn_note_swap_back").assertDoesNotExist()
+        rule.onNodeWithTag("btn_note_ai").performClick()
+        waitFor { notes().single().body == "Họp lúc 9h ngày mai." }
+        rule.onNodeWithTag("note_body").assertTextContains("Họp lúc 9h ngày mai.")
+        rule.onNodeWithTag("btn_note_swap_back").performClick()
+        waitFor { notes().single().body == "mai hop 9h" }
     }
 
     @Test

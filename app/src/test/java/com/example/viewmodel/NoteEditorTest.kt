@@ -10,6 +10,9 @@ import com.example.data.entities.NoteEntity
 import com.example.models.NoteDraft
 import com.example.sync.NoteStaleResolver
 import com.example.sync.SyncRowMappers
+import com.example.util.NoteAi
+import com.example.util.NoteAiResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,8 +57,8 @@ class NoteEditorTest {
         db.close()
     }
 
-    private fun editor(note: NoteEntity? = null) = NoteEditor(
-        repository, scope, note, onNotice = { notices += it }, onGone = { goneCalls++ },
+    private fun editor(note: NoteEntity? = null, ai: NoteAi? = null) = NoteEditor(
+        repository, scope, note, onNotice = { notices += it }, onGone = { goneCalls++ }, ai = ai,
         clock = { android.os.SystemClock.uptimeMillis() }
     )
 
@@ -190,6 +193,63 @@ class NoteEditorTest {
         editor.close()
         waitFor("lưu lúc đóng") { notes().isNotEmpty() }
         assertEquals("Một dòng", notes().single().title)
+    }
+
+    @Test
+    fun aiRewritesTheBody_savesIt_andTheOldTextComesBack() {
+        val asked = mutableListOf<String>()
+        val editor = editor(saved(NoteDraft(title = "Họp", body = "mai hop 9h a Nam"))) { title, body ->
+            asked += "$title|$body"
+            NoteAiResult.Written("Họp với anh Nam lúc 9h ngày mai.")
+        }
+        assertFalse(editor.canSwapBack)
+        editor.rewriteWithAi()
+        waitFor("lưu bản AI viết") { notes().single().body == "Họp với anh Nam lúc 9h ngày mai." }
+        assertEquals(listOf("Họp|mai hop 9h a Nam"), asked)
+        assertEquals("Họp", notes().single().title)
+
+        editor.swapBack()
+        waitFor("lấy lại bản cũ") { notes().single().body == "mai hop 9h a Nam" }
+        editor.swapBack()
+        assertEquals("Họp với anh Nam lúc 9h ngày mai.", editor.draft.body)
+    }
+
+    @Test
+    fun aiFailure_keepsTheText_andSaysWhy() {
+        val editor = editor(saved(NoteDraft(body = "chữ của mình"))) { _, _ -> NoteAiResult.Failed("Gemini đang quá tải") }
+        editor.rewriteWithAi()
+        waitFor("báo lỗi") { notices == listOf("Gemini đang quá tải") }
+        assertEquals("chữ của mình", editor.draft.body)
+        assertFalse(editor.aiWorking || editor.canSwapBack)
+    }
+
+    /** Chữ đổi trong lúc AI đang viết (đồng bộ thay dòng) thì bản AI đã cũ, không được đè. */
+    @Test
+    fun aiAnswerForOldText_isNotUsed() {
+        val reply = CompletableDeferred<NoteAiResult>()
+        val note = saved(NoteDraft(body = "cũ"))
+        val editor = editor(note) { _, _ -> reply.await() }
+        editor.rewriteWithAi()
+        assertTrue(editor.aiWorking)
+        pullFromServer(note.copy(body = "web vừa sửa", updatedAt = note.updatedAt + 5_000))
+        waitFor("bản web hiện ra") { editor.draft.body == "web vừa sửa" }
+        reply.complete(NoteAiResult.Written("AI viết từ bản cũ"))
+        waitFor("AI xong") { !editor.aiWorking }
+        settle()
+        assertEquals("web vừa sửa", notes().single().body)
+        assertEquals(1, notices.size)
+    }
+
+    @Test
+    fun leavingWhileAiIsWriting_keepsTheText() {
+        val reply = CompletableDeferred<NoteAiResult>()
+        val editor = editor(saved(NoteDraft(body = "chữ của mình"))) { _, _ -> reply.await() }
+        editor.rewriteWithAi()
+        editor.close { trashed += it.id }
+        reply.complete(NoteAiResult.Written("AI viết"))
+        settle()
+        assertEquals("chữ của mình", notes().single().body)
+        assertTrue(notices.isEmpty() && trashed.isEmpty())
     }
 
     @Test

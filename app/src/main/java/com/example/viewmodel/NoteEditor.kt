@@ -10,6 +10,8 @@ import com.example.data.entities.NoteEntity
 import com.example.models.NoteDraft
 import com.example.models.NoteRules
 import com.example.models.toDraft
+import com.example.util.NoteAi
+import com.example.util.NoteAiResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,6 +37,7 @@ class NoteEditor(
     opened: NoteEntity?,
     private val onNotice: (String) -> Unit,
     private val onGone: (NoteEditor) -> Unit,
+    private val ai: NoteAi? = null,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     val isNew = opened == null
@@ -46,6 +49,13 @@ class NoteEditor(
         private set
     var status by mutableStateOf(if (opened == null) NoteSaveStatus.EMPTY else NoteSaveStatus.SAVED)
         private set
+
+    var aiWorking by mutableStateOf(false)
+        private set
+    /** Nội dung trước khi AI viết lại, để đổi lại được cho tới khi rời màn viết. */
+    private var otherBody by mutableStateOf<String?>(null)
+    val canSwapBack: Boolean get() = otherBody != null && !aiWorking
+    private var aiJob: Job? = null
 
     private val saving = Mutex()
     private var timer: Job? = null
@@ -84,6 +94,40 @@ class NoteEditor(
 
     fun togglePin() {
         edit(draft.copy(isPinned = !draft.isPinned))
+        saveNow()
+    }
+
+    /** AI tổng hợp và viết lại nội dung ngay trong ô viết. Lỗi thì chữ của người dùng giữ nguyên. */
+    fun rewriteWithAi() {
+        val writer = ai ?: return
+        if (closed || aiWorking) return
+        val asked = draft
+        if (asked.body.isBlank()) return onNotice("Bạn viết nội dung trước rồi bấm AI.")
+        aiWorking = true
+        aiJob = scope.launch {
+            try {
+                when (val result = writer.rewrite(asked.title, asked.body)) {
+                    is NoteAiResult.Failed -> onNotice(result.reason)
+                    is NoteAiResult.Written -> when {
+                        draft.body != asked.body -> onNotice("Ghi chú vừa đổi trong lúc AI viết, bạn bấm AI lại nhé.")
+                        NoteRules.length(result.body) > NoteRules.MAX_BODY -> onNotice("Bản AI viết dài quá 20.000 ký tự nên không dùng được.")
+                        else -> replaceBody(result.body)
+                    }
+                }
+            } finally {
+                aiWorking = false
+            }
+        }
+    }
+
+    /** Đổi qua lại giữa bản trước và bản AI viết, không mất bản nào. */
+    fun swapBack() {
+        if (canSwapBack) otherBody?.let(::replaceBody)
+    }
+
+    private fun replaceBody(body: String) {
+        otherBody = draft.body
+        edit(draft.copy(body = body))
         saveNow()
     }
 
@@ -153,6 +197,7 @@ class NoteEditor(
     private fun finish(last: suspend (saved: Boolean) -> Unit) {
         if (closed) return
         closed = true
+        aiJob?.cancel()
         timer?.cancel()
         scope.launch {
             var saved = save()

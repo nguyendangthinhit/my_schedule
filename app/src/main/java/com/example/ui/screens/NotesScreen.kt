@@ -33,6 +33,7 @@ import com.example.MyApplication
 import com.example.ui.components.notes.NoteEditorView
 import com.example.ui.components.notes.NoteListView
 import com.example.ui.components.notes.NoteTrashView
+import com.example.util.NoteAiWriter
 import com.example.viewmodel.NotesMessage
 import com.example.viewmodel.NotesViewModel
 import com.example.viewmodel.NotesViewModelFactory
@@ -43,7 +44,7 @@ import kotlinx.coroutines.flow.collectLatest
 fun NotesScreen(
     onWritingChange: (Boolean) -> Unit = {},
     viewModel: NotesViewModel = with(LocalContext.current.applicationContext as MyApplication) {
-        viewModel(factory = NotesViewModelFactory(noteRepository, saveScope))
+        viewModel(factory = NotesViewModelFactory(noteRepository, saveScope, NoteAiWriter(this)))
     }
 ) {
     val list by viewModel.list.collectAsState()

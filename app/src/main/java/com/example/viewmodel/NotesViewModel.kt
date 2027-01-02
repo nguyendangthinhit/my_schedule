@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.NoteRepository
 import com.example.data.entities.NoteEntity
 import com.example.models.NoteRules
+import com.example.util.NoteAi
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,8 @@ sealed interface NotesMessage {
 /** Màn Ghi chú: danh sách, tìm, lọc nhãn, Thùng rác và ghi chú đang mở ([editor]). */
 class NotesViewModel(
     private val repository: NoteRepository,
-    private val saveScope: CoroutineScope
+    private val saveScope: CoroutineScope,
+    private val ai: NoteAi? = null
 ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -83,7 +85,7 @@ class NotesViewModel(
     fun open(note: NoteEntity?) {
         if (editor != null) return
         editor = NoteEditor(
-            repository, saveScope, note,
+            repository, saveScope, note, ai = ai,
             onNotice = { _messages.trySend(NotesMessage.Info(it)) },
             onGone = { gone ->
                 if (editor === gone) closeEditor()
@@ -133,12 +135,13 @@ class NotesViewModel(
 
 class NotesViewModelFactory(
     private val repository: NoteRepository,
-    private val saveScope: CoroutineScope
+    private val saveScope: CoroutineScope,
+    private val ai: NoteAi
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(NotesViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
-            return NotesViewModel(repository, saveScope) as T
+            return NotesViewModel(repository, saveScope, ai) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }
